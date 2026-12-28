@@ -1,0 +1,13 @@
+# Dependencies & Build Outputs
+node_modules/
+website/node_modules/
+website/.next/
+website/out/
+website/.ext-stage/
+dist/
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log

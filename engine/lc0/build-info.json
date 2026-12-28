@@ -1,0 +1,8 @@
+{
+  "lc0Commit": "fd41ee6be74fb8715b60ac5cc34082d650cb856e",
+  "patches": [ {"file": "0001-portability-fixes.patch", "sha256": "12700172b6cfdb4071a576105c14c7b6d69df05bdf61c0ac8d4c4acd717787dd"}, {"file": "0002-wasm-entry-point.patch", "sha256": "27d1471fa4d8773bf89350c73b9c3b057f46504a4218f6f09ff04bc19db6f67d"}, {"file": "0003-onnx-web-backend.patch", "sha256": "785135fef71f9cf1fb951093e8bc68c1e8e32a724e7a0c9cf66365b87c4ef153"}],
+  "lczeroWasmCommit": "0a1bd2adcad39d3e4043f45525e280755867f0ee",
+  "lczeroWasmCommitHasChanges": false,
+  "emscripten": "7.0.2",
+  "embeddedNetwork": {"name": "t1-256x10-distilled-swa-2432500", "sha256": "bc27a6cae8ad36f2b9a80a6ad9dabb0d6fda25b1e7f481a79bc359e14f563406"}
+}

@@ -1,0 +1,39 @@
+ROOKAXIS v4.3 — Unbeatable GM (3400+ Elo) + Puzzle Lab + Opening Passport + SF19 + Lc0/Maia + RL
+=====================================================================================================
+
+Quick Install (Chrome / Brave / Edge)
+-------------------------------------
+1. Open `chrome://extensions` in your browser.
+2. Turn ON "Developer mode" (top-right switch).
+3. Click "Load unpacked" and select this `ROOKAXIS` folder.
+4. Open Chess.com or Lichess.org — ROOKAXIS injects automatically (including live open tabs, computer bots, and puzzles).
+
+Key Capabilities in v4.3
+------------------------
+1. 3400+ Elo Unbeatable GM Strict Lock (`Alt+U`, Default):
+   - Stockfish 19 NNUE with 64 MB warm Transposition Hash, single-PV depth acceleration (`Depth 18–20`),
+     UCI aspiration-bound filtering, and 0-CPL Strict Lock + exact 7-Piece Syzygy Tablebase endgames.
+
+2. Multi-Move Tactical Puzzle Lab (`/puzzles`, `/daily`, Lichess `/training`):
+   - Auto-detects custom mid-game puzzle FENs on Chess.com and Lichess, solves multi-move forced combinations
+     at Depth 19+, displays clickable step-by-step `SOLUTION` chips, and highlights underpromotions (`=N!`).
+
+3. Opening Book Passport & 16 Mastery Awards (`Studio -> Passport`):
+   - Persistent XP & 6 Mastery Ranks (`Club Tactician` -> `Super-GM Laureate`).
+   - 26 iconic ECO Opening Books across 4 Passport Volumes (`1.e4`, `Semi-Open`, `1.d4`, `Flank`) with
+     Bronze/Silver/Gold tier mastery and 16 unlockable vector awards.
+
+4. Clean 4-Tab ROOKAXIS Studio (`Engine` | `Tactics` | `Passport` | `Style`):
+   - Compact Simple Mode card + expandable 4-tab Studio drawer, bilingual BN/EN AI Coach, Persistent RL,
+     Automatic Dynamic Elo scaling, and optional Local PC Hardware/GPU Hub (`node tools/local-engine-server.js`).
+
+Keyboard Shortcuts
+------------------
+- Alt + U : Lock 3400+ Elo Unbeatable GM Mode (0 CPL)
+- Alt + C : Stealth Hide / Unhide HUD and board overlays
+- Alt + R : Toggle 1ms Bullet Reflex Mode
+- Alt + B : Activate Crazy Tal Brilliance (!!) + Venomous Trap Mode
+- Alt + D : Toggle Automatic Dynamic Elo Scaling
+- Alt + L : Switch AI Coach Language (Banglish BN <-> English EN)
+- Alt + E : Cycle Engine Backend (Tri-AI -> Fusion -> Lc0 -> SF19)
+- Alt + M : Play Best Move Once

@@ -1,0 +1,116 @@
+{
+  "manifest_version": 3,
+  "name": "ROOKAXIS — Chess Analysis & Engine Lab",
+  "short_name": "ROOKAXIS",
+  "version": "4.0.0",
+  "description": "ROOKAXIS chess engine lab: Stockfish 19, Lc0/Maia, WebGPU MCTS, Multi-PV, 7-piece Syzygy tablebases and a bilingual AI coach.",
+  "minimum_chrome_version": "114",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "ROOKAXIS Control Center",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "offscreen",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.chess.com/*",
+    "https://chess.com/*",
+    "https://lichess.org/*",
+    "https://*.lichess.org/*",
+    "https://explorer.lichess.ovh/*",
+    "https://tablebase.lichess.ovh/*",
+    "http://127.0.0.1:8765/*",
+    "https://github.com/*",
+    "https://objects.githubusercontent.com/*",
+    "https://release-assets.githubusercontent.com/*",
+    "https://raw.githubusercontent.com/*"
+  ],
+  "cross_origin_embedder_policy": {
+    "value": "require-corp"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*",
+        "https://chess.com/*",
+        "https://lichess.org/*"
+      ],
+      "js": [
+        "lib/chess.js",
+        "content/runtime-guard.js",
+        "content/cortex-ml.js",
+        "content/webgpu-mcts.js",
+        "content/rl-elo.js",
+        "content/explainer.js",
+        "content/engine.js",
+        "content/intel.js",
+        "content/gamification.js",
+        "content/clock.js",
+        "content/moves.js",
+        "content/arrows.js",
+        "content/evalbar.js",
+        "content/automove.js",
+        "content/ui.js",
+        "content/content.js"
+      ],
+      "css": [
+        "assets/tokens/extension-ui.css",
+        "content/styles.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.chess.com/*",
+        "https://chess.com/*",
+        "https://lichess.org/*"
+      ],
+      "js": [
+        "content/page-hook.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*",
+        "assets/brand/*",
+        "assets/tokens/*",
+        "engine/*",
+        "engine/lc0/*",
+        "engine/lc0/weights/*"
+      ],
+      "matches": [
+        "https://www.chess.com/*",
+        "https://chess.com/*",
+        "https://lichess.org/*"
+      ]
+    }
+  ]
+}
