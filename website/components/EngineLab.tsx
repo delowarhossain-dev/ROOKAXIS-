@@ -14,10 +14,18 @@ export default function EngineLab() {
         <div className="section-head">
           <div>
             <span className="eyebrow">
-              003 // TRI-AI &amp; C/WASM BLUEPRINT · <span className="bn">ইঞ্জিন আর্কিটেকচার</span>
+              Tri-AI &amp; Zero-GC WebAssembly Architecture · <span className="bn">ইঞ্জিন আর্কিটেকচার</span>
             </span>
-            <h2 className="display h2" style={{ marginTop: 10 }}>
-              THREE SEARCH PARADIGMS. ONE ARBITER.
+            <h2
+              style={{
+                margin: "10px 0 0",
+                fontSize: "clamp(2rem, 4.3vw, 3.5rem)",
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                lineHeight: 1.05
+              }}
+            >
+              Three search paradigms fused under one 0-CPL arbiter.
             </h2>
           </div>
           <div className={styles.tabGroup} role="tablist" aria-label="Engine architecture views">

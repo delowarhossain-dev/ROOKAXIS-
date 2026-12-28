@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { FILES, GLYPHS, isWhitePiece, parseRowsToGrid } from "@/lib/chess";
+import { FILES, parseRowsToGrid } from "@/lib/chess";
+import ChessPieceSvg from "./ChessPieceSvg";
 import styles from "./DeskStory.module.css";
 
 interface StoryChapter {
@@ -149,9 +150,17 @@ export default function DeskStory() {
       <div className="container">
         <div className={styles.topRow}>
           <div>
-            <span className="eyebrow">001 // PINNED SCROLL CHOREOGRAPHY</span>
-            <h2 className="display h2" style={{ marginTop: 10 }}>
-              FOUR STAGES OF ON-DEVICE INTELLIGENCE.
+            <span className="eyebrow">Four-Wave Decision Pipeline</span>
+            <h2
+              style={{
+                margin: "10px 0 0",
+                fontSize: "clamp(1.95rem, 4.2vw, 3.35rem)",
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                lineHeight: 1.06
+              }}
+            >
+              From sub-15ms GPU first-think to exact tablebase conversion.
             </h2>
           </div>
           <div className={`${styles.stepTabs} mono`} role="tablist" aria-label="Intelligence chapters">
@@ -217,18 +226,7 @@ export default function DeskStory() {
                       >
                         {c === 0 ? <span className="coord r">{8 - r}</span> : null}
                         {r === 7 ? <span className="coord f">{FILES[c]}</span> : null}
-                        {p ? (
-                          <span
-                            style={{
-                              color: isWhitePiece(p) ? "#F4F6F3" : "#0A0E14",
-                              textShadow: isWhitePiece(p)
-                                ? "0 1px 2px rgba(0,0,0,0.85)"
-                                : "0 0 1px rgba(244,246,243,0.55)"
-                            }}
-                          >
-                            {GLYPHS[p]}
-                          </span>
-                        ) : null}
+                        {p ? <ChessPieceSvg piece={p} size="76%" /> : null}
                       </div>
                     );
                   })

@@ -1,11 +1,10 @@
 import SmoothScroll from "@/components/SmoothScroll";
-import Preloader from "@/components/Preloader";
-import Cursor from "@/components/Cursor";
 import Nav from "@/components/Nav";
 import Hero from "@/components/Hero";
 import Marquee from "@/components/Marquee";
-import DeskStory from "@/components/DeskStory";
 import BoardDemo from "@/components/BoardDemo";
+import TacticalGauntlet from "@/components/TacticalGauntlet";
+import DeskStory from "@/components/DeskStory";
 import EngineLab from "@/components/EngineLab";
 import Hardware from "@/components/Hardware";
 import Modules from "@/components/Modules";
@@ -28,14 +27,13 @@ export default function Page() {
       </div>
       <div className="grain" aria-hidden="true" />
       <SmoothScroll />
-      <Preloader />
-      <Cursor />
       <Nav />
       <main id="main">
         <Hero />
         <Marquee />
-        <DeskStory />
         <BoardDemo />
+        <TacticalGauntlet />
+        <DeskStory />
         <EngineLab />
         <Hardware />
         <Modules />

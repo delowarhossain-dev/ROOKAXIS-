@@ -1,0 +1,148 @@
+name: Automated ROOKAXIS GitHub Release Publisher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "background.js"
+      - "offscreen.js"
+      - "popup.html"
+      - "popup.js"
+      - "content/**"
+      - "engine/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      force_republish:
+        description: "Force update release assets if tag already exists"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    name: Verify, Package & Publish Latest GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Resolve manifest version & check existing release
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_REPUBLISH: ${{ inputs.force_republish || 'false' }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            if [ "${FORCE_REPUBLISH}" = "true" ]; then
+              echo "should_publish=true" >> "$GITHUB_OUTPUT"
+              echo "mode=update" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release ${TAG} already exists; skipping automatic publish (bump manifest.json version to publish a new release)."
+              echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "mode=create" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run quality & runtime verification gates
+        if: steps.meta.outputs.should_publish == 'true'
+        run: |
+          node tools/build-wasm-kernel.js --verify
+          node tools/test-runtime-dom.js
+          node tools/test-v3-suite.js
+
+      - name: Build deterministic MV3 release bundles & SHA-256 checksums
+        if: steps.meta.outputs.should_publish == 'true'
+        run: |
+          node website/scripts/package-extension.mjs
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p dist/release
+          cp website/public/downloads/rookaxis-extension.zip "dist/release/rookaxis-chrome-mv3-v${VERSION}.zip"
+          cp website/public/downloads/rookaxis-extension.zip "dist/release/rookaxis-extension.zip"
+          cp website/public/downloads/package-meta.json "dist/release/package-meta.json"
+          (
+            cd dist/release
+            sha256sum "rookaxis-chrome-mv3-v${VERSION}.zip" "rookaxis-extension.zip" "package-meta.json" > SHA256SUMS.txt
+          )
+
+      - name: Generate Release Notes & Publish Official GitHub Release
+        if: steps.meta.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          REPO="${{ github.repository }}"
+          OWNER="${{ github.repository_owner }}"
+          REPO_NAME="${REPO#*/}"
+          SHA=$(node -p "JSON.parse(require('fs').readFileSync('dist/release/package-meta.json','utf8')).sha256")
+          SIZE=$(node -p "JSON.parse(require('fs').readFileSync('dist/release/package-meta.json','utf8')).zipSizeMB")
+          FILES=$(node -p "JSON.parse(require('fs').readFileSync('dist/release/package-meta.json','utf8')).fileCount")
+
+          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)
+          if [ -n "${PREV_TAG}" ]; then
+            CHANGELOG=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\`)" || true)
+          else
+            CHANGELOG=$(git log -n 10 --pretty=format:"- %s (\`%h\`)" || true)
+          fi
+
+          {
+            echo "## ROOKAXIS ${TAG} — Chrome / Brave / Edge Manifest V3 Release"
+            echo ""
+            echo "Automated, CI-verified build of **ROOKAXIS** (Stockfish 19 NNUE 64 MB 0-CPL Strict Arbiter, Leela Chess Zero v0.34, Maia 1100/1500/1900, C/WASM Tactical Kernel, Multi-Move Puzzle Lab, 26-Book Opening Passport & 16 Mastery Awards)."
+            echo ""
+            echo "### Package Telemetry & Integrity"
+            echo "| Artifact | Size | Files | SHA-256 Checksum |"
+            echo "| :--- | :--- | :--- | :--- |"
+            echo "| \`rookaxis-chrome-mv3-v${VERSION}.zip\` | **${SIZE} MB** | **${FILES} files** | \`${SHA}\` |"
+            echo "| \`rookaxis-extension.zip\` *(permanent latest alias)* | **${SIZE} MB** | **${FILES} files** | \`${SHA}\` |"
+            echo ""
+            echo "### Quick 60-Second Install"
+            echo "1. Download **\`rookaxis-chrome-mv3-v${VERSION}.zip\`** below and extract it to a permanent folder."
+            echo "2. Open \`chrome://extensions\` in Chrome, Brave, or Edge and toggle **Developer mode** ON."
+            echo "3. Click **Load unpacked** and select the extracted folder."
+            echo "4. Live Website & Interactive Lab: **https://${OWNER}.github.io/${REPO_NAME}/**"
+            echo ""
+            echo "### Commits in ${TAG}"
+            echo "${CHANGELOG}"
+          } > dist/release/RELEASE_NOTES.md
+
+          if [ "${{ steps.meta.outputs.mode }}" = "update" ]; then
+            gh release upload "${TAG}" \
+              "dist/release/rookaxis-chrome-mv3-v${VERSION}.zip" \
+              "dist/release/rookaxis-extension.zip" \
+              "dist/release/package-meta.json" \
+              "dist/release/SHA256SUMS.txt" \
+              --clobber
+            gh release edit "${TAG}" --notes-file dist/release/RELEASE_NOTES.md --latest
+          else
+            git tag -f "${TAG}" "${{ github.sha }}"
+            git push origin "${TAG}" --force
+            gh release create "${TAG}" \
+              "dist/release/rookaxis-chrome-mv3-v${VERSION}.zip" \
+              "dist/release/rookaxis-extension.zip" \
+              "dist/release/package-meta.json" \
+              "dist/release/SHA256SUMS.txt" \
+              --title "ROOKAXIS ${TAG} — Unbeatable GM, Puzzle Lab & Opening Passport" \
+              --notes-file dist/release/RELEASE_NOTES.md \
+              --latest
+          fi

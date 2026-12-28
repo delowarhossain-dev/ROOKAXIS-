@@ -23,6 +23,10 @@ const FAQS = [
   {
     q: "How are Stockfish and Leela Chess Zero licensed?",
     a: "Stockfish 19 and Leela Chess Zero (Lc0) are free software distributed under the GNU General Public License v3.0 (GPL-3.0). Full license notices ship inside engine/lc0/LICENSE."
+  },
+  {
+    q: "How do automated GitHub Releases and GitHub Pages updates work?",
+    a: "Pushing to main runs .github/workflows/ci.yml (24 automated C/WASM, DOM runtime, and 48-ply GM suites), deploys the static Next.js site and fresh rookaxis-extension.zip via deploy-pages.yml, and automatically tags and publishes a new SHA-256 GitHub Release via release.yml whenever manifest.json advances."
   }
 ];
 
@@ -34,14 +38,22 @@ export default function Faq() {
       <div className="container">
         <div className="section-head">
           <div>
-            <span className="eyebrow">008 // TECHNICAL SPECIFICATIONS &amp; FAQ</span>
-            <h2 className="display h2" style={{ marginTop: 10 }}>
-              ENGINEERING ANSWERS.
+            <span className="eyebrow">Technical Specifications &amp; Engineering Q&amp;A</span>
+            <h2
+              style={{
+                margin: "10px 0 0",
+                fontSize: "clamp(2rem, 4.3vw, 3.4rem)",
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                lineHeight: 1.06
+              }}
+            >
+              Direct architectural answers.
             </h2>
           </div>
           <p className="lede">
-            Direct architectural details on GPU acceleration, custom neural weights, Manifest V3 isolation, and
-            open-source licensing.
+            Details on discrete GPU acceleration, custom neural weights, Manifest V3 isolation, automated CI/CD
+            releases, and open-source licensing.
           </p>
         </div>
 

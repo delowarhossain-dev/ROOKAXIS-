@@ -408,3 +408,14 @@
   line-height: 1.65;
   color: var(--color-text);
 }
+
+@media (max-width: 767px) {
+  .miniAction,
+  .hudMiniBtn,
+  .presetBtn,
+  .langOn,
+  .langOff {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

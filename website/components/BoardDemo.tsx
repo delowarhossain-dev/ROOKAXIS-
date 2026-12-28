@@ -5,13 +5,13 @@ import {
   BoardArrow,
   FILES,
   getPseudoLegalMoves,
-  GLYPHS,
   isWhitePiece,
   parseRowsToGrid,
   SANDBOX_POSITIONS,
   STRATEGY_PRESETS_DEMO,
   StrategyPresetInfo
 } from "@/lib/chess";
+import ChessPieceSvg from "./ChessPieceSvg";
 import styles from "./BoardDemo.module.css";
 
 export default function BoardDemo() {
@@ -47,11 +47,15 @@ export default function BoardDemo() {
         const next = prev.map((row) => [...row]);
         const piece = next[primary.fr]?.[primary.fc];
         if (!piece) return prev;
-        next[primary.tr][primary.tc] = piece;
+        const promoted =
+          piece === "P" && primary.tr === 0 ? (primary.badge === "=N!" ? "N" : "Q") : piece;
+        next[primary.tr][primary.tc] = promoted;
         next[primary.fr][primary.fc] = null;
         setLastMove({ fr: primary.fr, fc: primary.fc, tr: primary.tr, tc: primary.tc });
         setMoveLog(
-          `AUTO-DISPATCHED: ${FILES[primary.fc]}${8 - primary.fr} → ${FILES[primary.tc]}${8 - primary.tr} (${preset.latency})`
+          `AUTO-DISPATCHED: ${FILES[primary.fc]}${8 - primary.fr} → ${FILES[primary.tc]}${8 - primary.tr}${
+            promoted !== piece ? `=${promoted}!` : ""
+          } (${preset.latency})`
         );
         return next;
       });
@@ -98,11 +102,16 @@ export default function BoardDemo() {
     if (hit && selected) {
       const next = grid.map((row) => [...row]);
       const moving = next[selected.r][selected.c];
-      next[ar][ac] = moving;
+      const promoted = moving === "P" && ar === 0 ? (posKey === "underpromo" ? "N" : "Q") : moving;
+      next[ar][ac] = promoted;
       next[selected.r][selected.c] = null;
       setGrid(next);
       setLastMove({ fr: selected.r, fc: selected.c, tr: ar, tc: ac });
-      setMoveLog(`PLAYED: ${FILES[selected.c]}${8 - selected.r} → ${FILES[ac]}${8 - ar}`);
+      setMoveLog(
+        `PLAYED: ${FILES[selected.c]}${8 - selected.r} → ${FILES[ac]}${8 - ar}${
+          promoted !== moving ? `=${promoted}` : ""
+        }`
+      );
       setSelected(null);
       setLegal([]);
       setArrows([]);
@@ -125,17 +134,26 @@ export default function BoardDemo() {
         <div className="section-head">
           <div>
             <span className="eyebrow">
-              002 // INTERACTIVE LIVE HUD SANDBOX · <span className="bn">লাইভ এক্সটেনশন ডেমো</span>
+              Interactive Board &amp; Hotkey Lab · <span className="bn">লাইভ এক্সটেনশন ডেমো</span>
             </span>
-            <h2 className="display h2" style={{ marginTop: 10 }}>
-              TEST THE HUD &amp; HOTKEYS LIVE.
+            <h2
+              style={{
+                margin: "10px 0 0",
+                fontSize: "clamp(2rem, 4.4vw, 3.6rem)",
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                lineHeight: 1.04
+              }}
+            >
+              Move pieces, switch tactical scenarios, and test hotkeys live.
             </h2>
           </div>
           <p className="lede">
-            Click any White piece to move, switch tactical positions, test all signature playing modes, toggle{" "}
-            <span className="bn">বাংলা</span>/EN AI coaching, or press real extension hotkeys (
-            <span className="mono">Alt+M</span>, <span className="mono">Alt+B</span>, <span className="mono">Alt+U</span>,{" "}
-            <span className="mono">Alt+L</span>, <span className="mono">Alt+C</span>).
+            Click any White piece to move, explore forced mates, <span className="mono">=N!</span> underpromotions, and
+            7-piece Syzygy positions, toggle <span className="bn">বাংলা</span>/EN AI coaching, or press real extension
+            hotkeys (<span className="mono">Alt+M</span>, <span className="mono">Alt+B</span>,{" "}
+            <span className="mono">Alt+U</span>, <span className="mono">Alt+L</span>, <span className="mono">Alt+C</span>
+            ).
           </p>
         </div>
 
@@ -207,11 +225,7 @@ export default function BoardDemo() {
                         >
                           {c === 0 ? <span className="coord r">{8 - ar}</span> : null}
                           {r === 7 ? <span className="coord f">{FILES[ac]}</span> : null}
-                          {p ? (
-                            <span className={isWhitePiece(p) ? styles.pieceWhite : styles.pieceBlack}>
-                              {GLYPHS[p]}
-                            </span>
-                          ) : null}
+                          {p ? <ChessPieceSvg piece={p} size="78%" /> : null}
                           {isLeg ? (
                             <span className={p ? styles.captureRing : styles.moveDot} aria-hidden="true" />
                           ) : null}
@@ -321,7 +335,9 @@ export default function BoardDemo() {
               <div className={styles.metricCell}>
                 <span className={styles.metricLabel}>EVALUATION</span>
                 <strong className={styles.metricEval}>
-                  {posKey === "puzzle" || posKey === "syzygy" ? currentPos.evalScore : preset.eval}
+                  {posKey === "puzzle" || posKey === "underpromo" || posKey === "syzygy"
+                    ? currentPos.evalScore
+                    : preset.eval}
                 </strong>
               </div>
               <div className={styles.metricCell}>

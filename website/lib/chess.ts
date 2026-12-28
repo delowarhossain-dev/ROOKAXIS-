@@ -102,6 +102,28 @@ export const SANDBOX_POSITIONS: Record<string, SandboxPosition> = {
     posEn: "Puzzle Tactical Solver solved #2 in 12ms: 1.Qg8+!! forces 1...Rxg8, clearing g8 so 2.Nxf7# delivers smothered checkmate.",
     posBn: "পাজল সলভার মাত্র 12ms-এ মেট-ইন-২ বের করেছে: 1.Qg8+!! কুইন স্যাক্রিফাইসের পর 1...Rxg8 বাধ্যতামূলক, এরপর 2.Nxf7# স্মাদার্ড চেকমেট!"
   },
+  underpromo: {
+    id: "underpromo",
+    label: "Knight Underpromo =N!",
+    eco: "PUZZLE · Royal Fork Underpromotion",
+    rows: ["8", "3q1P2", "6k1", "8", "8", "8", "6PP", "7K"],
+    evalScore: "+5.60",
+    blackBarPct: 8,
+    wdl: [97, 3, 0],
+    puzzleSeq: ["1.f8=N+!! (=N!)", "Kh6", "2.Nxd7"],
+    arrows: [
+      { fr: 1, fc: 5, tr: 0, tc: 5, primary: true, badge: "=N!" },
+      { fr: 0, fc: 5, tr: 1, tc: 3, primary: false }
+    ],
+    notice: "DEPTH-19 UNDERPROMOTION LOCK — f8=N+!! FORKS KING & QUEEN",
+    posCandidates: [
+      { mv: "f8=N+!!", pct: 95, score: "+5.60" },
+      { mv: "g4", pct: 3, score: "-4.20" },
+      { mv: "f8=Q??", pct: 2, score: "-M1" }
+    ],
+    posEn: "1.f8=Q?? loses on the spot to 1...Qd1#! Depth-19 Puzzle Solver flags 1.f8=N+!! (=N!) checking Kg6 while royal-forking Qd7.",
+    posBn: "1.f8=Q?? প্রমোট করলেই 1...Qd1# চেকমেট! ডেপথ-১৯ পাজল সলভার 1.f8=N+!! (=N!) নাইট আন্ডারপ্রমোশন ফোর্ক শনাক্ত করেছে।"
+  },
   syzygy: {
     id: "syzygy",
     label: "7-Piece Syzygy TB",

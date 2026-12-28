@@ -1,4 +1,4 @@
-ROOKAXIS v4.3 — Unbeatable GM (3400+ Elo) + Puzzle Lab + Opening Passport + SF19 + Lc0/Maia + RL
+ROOKAXIS v4.3.1 — Unbeatable GM (3400+ Elo) + Puzzle Lab + Opening Passport + SF19 + Lc0/Maia + RL
 =====================================================================================================
 
 Quick Install (Chrome / Brave / Edge)

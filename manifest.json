@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ROOKAXIS — Chess Analysis & Engine Lab",
   "short_name": "ROOKAXIS",
-  "version": "4.0.0",
+  "version": "4.3.1",
   "description": "ROOKAXIS chess engine lab: Stockfish 19, Lc0/Maia, WebGPU MCTS, Multi-PV, 7-piece Syzygy tablebases and a bilingual AI coach.",
   "minimum_chrome_version": "114",
   "icons": {

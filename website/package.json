@@ -1,10 +1,10 @@
 {
   "name": "rookaxis-website",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "private": true,
   "scripts": {
     "package:ext": "node scripts/package-extension.mjs",
-    "dev": "next dev",
+    "dev": "node scripts/package-extension.mjs && next dev",
     "build": "node scripts/package-extension.mjs && next build",
     "start": "npx serve out -l 4173",
     "typecheck": "tsc --noEmit"

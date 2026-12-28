@@ -48,7 +48,7 @@ export default function Manifesto() {
   return (
     <section ref={ref} className="section" style={{ background: "rgba(17, 24, 32, 0.55)" }}>
       <div className="container">
-        <span className="eyebrow">006 // ARCHITECTURAL MANIFESTO</span>
+        <span className="eyebrow">Local-First Silicon Philosophy</span>
         <p
           style={{
             margin: "24px 0 0",

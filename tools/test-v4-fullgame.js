@@ -30,7 +30,10 @@ async function runV4Suite() {
   // 1. Manifest v4.0.0 Schema, Assets & Syntax Check
   // -------------------------------------------------------------------------
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-  assert.strictEqual(manifest.version, "4.0.0");
+  assert(
+    /^\d+\.\d+\.\d+$/.test(manifest.version) && parseFloat(manifest.version) >= 4.0,
+    "Expected semantic manifest version >= 4.0.0, got " + manifest.version
+  );
   assert(manifest.permissions.includes("scripting"), "Expected scripting permission for reload re-injection");
   assert(manifest.permissions.includes("offscreen"), "Expected offscreen permission");
   const csJs = manifest.content_scripts[0].js;

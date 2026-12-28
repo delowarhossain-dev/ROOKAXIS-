@@ -80,6 +80,8 @@ if (fs.existsSync(path.join(stageDir, "docs", "chrome-web-store"))) {
   throw new Error("docs/chrome-web-store must NEVER be included in the extension package");
 }
 
+const tmpZipPath = path.join(websiteRoot, `.rookaxis-pkg-${process.pid}.zip`);
+rmRf(tmpZipPath);
 rmRf(zipPath);
 
 if (process.platform === "win32") {
@@ -88,15 +90,22 @@ if (process.platform === "win32") {
     [
       "-NoProfile",
       "-Command",
-      `Compress-Archive -Path '${stageDir.replace(/'/g, "''")}\\*' -DestinationPath '${zipPath.replace(/'/g, "''")}' -CompressionLevel Optimal -Force`
+      `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${stageDir.replace(/'/g, "''")}', '${tmpZipPath.replace(/'/g, "''")}', [System.IO.Compression.CompressionLevel]::Optimal, $false)`
     ],
     { stdio: "inherit" }
   );
+  fs.renameSync(tmpZipPath, zipPath);
 } else {
-  execFileSync("zip", ["-qr", zipPath, "."], { cwd: stageDir, stdio: "inherit" });
+  execFileSync("zip", ["-qr", tmpZipPath, "."], { cwd: stageDir, stdio: "inherit" });
+  fs.renameSync(tmpZipPath, zipPath);
 }
 
 const zipBytes = fs.readFileSync(zipPath);
+if (zipBytes.byteLength < 20 * 1024 * 1024) {
+  throw new Error(
+    `Packaged ZIP is unexpectedly small (${(zipBytes.byteLength / (1024 * 1024)).toFixed(2)} MB); expected ~44+ MB with Stockfish 19 + Lc0 + Maia weights.`
+  );
+}
 const sha256 = crypto.createHash("sha256").update(zipBytes).digest("hex");
 
 function countFiles(dir) {

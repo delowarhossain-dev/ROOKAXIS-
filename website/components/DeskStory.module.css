@@ -220,3 +220,10 @@
 .limeText {
   color: var(--color-accent);
 }
+
+@media (max-width: 767px) {
+  .langToggle {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

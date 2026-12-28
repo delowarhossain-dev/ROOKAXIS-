@@ -1,3 +1,11 @@
+import {
+  GITHUB_ACTIONS_URL,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+  VERSION,
+  withBasePath
+} from "@/lib/config";
+
 export default function Footer() {
   return (
     <footer
@@ -23,10 +31,10 @@ export default function Footer() {
             borderBottom: "1px solid var(--color-border)"
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/brand/logo-horizontal-dark.png"
+              src={withBasePath("/brand/logo-horizontal-dark.png")}
               alt="ROOKAXIS"
               width={168}
               height={42}
@@ -35,11 +43,46 @@ export default function Footer() {
             <span className="micro">THINK. ANALYZE. IMPROVE.</span>
           </div>
 
-          <a href="#hero" className="btn" style={{ minHeight: 44 }}>
-            <span className="mono" style={{ fontSize: 11.5 }}>
-              BACK TO TOP &uarr;
-            </span>
-          </a>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn"
+              style={{ minHeight: 44 }}
+            >
+              <span className="mono" style={{ fontSize: 11.5 }}>
+                GITHUB REPO
+              </span>
+            </a>
+            <a
+              href={GITHUB_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn"
+              style={{ minHeight: 44 }}
+            >
+              <span className="mono" style={{ fontSize: 11.5 }}>
+                RELEASES
+              </span>
+            </a>
+            <a
+              href={GITHUB_ACTIONS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn"
+              style={{ minHeight: 44 }}
+            >
+              <span className="mono" style={{ fontSize: 11.5 }}>
+                CI/CD PIPELINE
+              </span>
+            </a>
+            <a href="#hero" className="btn" style={{ minHeight: 44 }}>
+              <span className="mono" style={{ fontSize: 11.5 }}>
+                BACK TO TOP &uarr;
+              </span>
+            </a>
+          </div>
         </div>
 
         {/* Monumental Clipped Watermark (horizontal overflow immune + pointer-events-none) */}
@@ -79,7 +122,7 @@ export default function Footer() {
             color: "var(--color-text-muted)"
           }}
         >
-          <span>ROOKAXIS v4.3.0 · CHROME MANIFEST V3 · 100% LOCAL EXECUTION</span>
+          <span>ROOKAXIS v{VERSION} · CHROME MANIFEST V3 · 100% LOCAL EXECUTION</span>
           <span>STOCKFISH 19 &amp; LEELA CHESS ZERO DISTRIBUTED UNDER GPL-3.0</span>
         </div>
       </div>

@@ -88,10 +88,18 @@ export default function Hardware() {
         <div className="section-head">
           <div>
             <span className="eyebrow">
-              004 // WEBGPU &amp; NVIDIA MX350 HARDWARE HUB · <span className="bn">হার্ডওয়্যার ও GPU</span>
+              WebGPU Shaders &amp; Local NVIDIA GPU Hub · <span className="bn">হার্ডওয়্যার ও GPU</span>
             </span>
-            <h2 className="display h2" style={{ marginTop: 10 }}>
-              SCALES FROM 4.6 KB WASM TO DISCRETE GPU.
+            <h2
+              style={{
+                margin: "10px 0 0",
+                fontSize: "clamp(2rem, 4.3vw, 3.5rem)",
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                lineHeight: 1.05
+              }}
+            >
+              Scales from 4.6 KB WebAssembly to discrete laptop silicon.
             </h2>
           </div>
           <p className="lede">

@@ -2,6 +2,22 @@
 
 import { useEffect, useState } from "react";
 
+export {
+  BASE_PATH,
+  withBasePath,
+  GITHUB_REPO,
+  GITHUB_REPO_URL,
+  GITHUB_RELEASES_URL,
+  GITHUB_LATEST_RELEASE_URL,
+  GITHUB_LATEST_ZIP_URL,
+  GITHUB_LATEST_API_URL,
+  GITHUB_ACTIONS_URL,
+  DOWNLOAD_URL,
+  META_URL,
+  VERSION,
+  ZIP_SIZE_MB
+} from "./config";
+
 export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,8 +34,3 @@ export function useReducedMotion(): boolean {
   }, []);
   return reduced;
 }
-
-export const DOWNLOAD_URL = "/downloads/rookaxis-extension.zip";
-export const META_URL = "/downloads/package-meta.json";
-export const VERSION = "4.3.0";
-export const ZIP_SIZE_MB = "44.95 MB";

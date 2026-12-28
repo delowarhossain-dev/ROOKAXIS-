@@ -1,13 +1,13 @@
 {
   "name": "ROOKAXIS — Chess Analysis & Engine Lab",
   "shortName": "ROOKAXIS",
-  "version": "4.0.0",
+  "version": "4.3.1",
   "zipFileName": "rookaxis-extension.zip",
-  "zipBytes": 47143265,
+  "zipBytes": 47144349,
   "zipSizeMB": "44.96",
-  "unpackedBytes": 49615727,
+  "unpackedBytes": 49617932,
   "unpackedSizeMB": "47.32",
-  "fileCount": 59,
-  "sha256": "1643438c27fdac457d8ec2902bff2b9cb2462f2ec1e368e7901b27b6baa0af70",
-  "builtAt": "2026-12-28T13:29:00.810Z"
+  "fileCount": 60,
+  "sha256": "2c21f526574c7afa802a780da60c45e902ae4371cb44b4611e77360a97fd0f10",
+  "builtAt": "2026-12-28T13:50:05.270Z"
 }

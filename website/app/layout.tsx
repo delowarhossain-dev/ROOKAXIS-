@@ -23,22 +23,29 @@ const hindSiliguri = Hind_Siliguri({
   display: "swap"
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:4173";
+const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").trim().replace(/\/+$/, "");
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://delowarhossain-dev.github.io/ROOKAXIS-/";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "ROOKAXIS v4.3 — WebGPU MCTS + Stockfish 19 + Lc0 + Maia Chrome Extension",
+  title: "ROOKAXIS v4.3.1 — On-Device Grandmaster Chess Engine Lab, Puzzle Solver & Opening Passport",
   description:
-    "On-device C/WASM & WebGPU chess intelligence Chrome MV3 extension uniting Stockfish 19 NNUE, Leela Chess Zero, Maia Human Policy, Crazy Tal !! Brilliance, <1ms Ponder Reflex, 7-Piece Syzygy Tablebases & Bilingual AI Coach.",
-  icons: { icon: "/brand/icon-master-512.png", apple: "/brand/icon-master-512.png" },
+    "Chrome Manifest V3 chess intelligence lab uniting 3400+ Elo Stockfish 19 NNUE (64 MB 0-CPL Strict Lock), Leela Chess Zero v0.34, Maia Human Policy, C/WASM Tactical Kernel, Multi-Move Puzzle Lab, 7-Piece Syzygy Tablebases & 26-Book Opening Passport.",
+  icons: {
+    icon: `${basePath}/brand/icon-master-512.png`,
+    apple: `${basePath}/brand/icon-master-512.png`
+  },
   openGraph: {
-    title: "ROOKAXIS — Think. Analyze. Improve.",
+    title: "ROOKAXIS v4.3.1 — Think. Analyze. Improve.",
     description:
-      "C/WASM & WebGPU chess engine suite for Chrome: Stockfish 19 + Lc0 + Maia + <15ms PUCT MCTS + Syzygy Tablebases.",
-    images: [{ url: "/brand/promo-marquee-1400x560.png", width: 1400, height: 560 }],
+      "On-device Stockfish 19 NNUE + Lc0 v0.34 + Maia + C/WASM + Multi-Move Puzzle Lab + 26-Book Opening Passport for Chrome, Brave & Edge.",
+    images: [{ url: `${basePath}/brand/promo-marquee-1400x560.png`, width: 1400, height: 560 }],
     type: "website"
   },
-  twitter: { card: "summary_large_image", images: ["/brand/promo-marquee-1400x560.png"] }
+  twitter: {
+    card: "summary_large_image",
+    images: [`${basePath}/brand/promo-marquee-1400x560.png`]
+  }
 };
 
 export const viewport: Viewport = {

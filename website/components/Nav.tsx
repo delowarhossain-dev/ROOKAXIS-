@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DOWNLOAD_URL } from "@/lib/motion";
-import { Spinner } from "./Controls";
+import { DOWNLOAD_URL, GITHUB_RELEASES_URL, withBasePath } from "@/lib/motion";
+import { Spinner, useLiveReleaseMeta } from "./Controls";
 import styles from "./Nav.module.css";
 
 const LINKS = [
-  { href: "#story", idx: "01", label: "Choreography" },
-  { href: "#sandbox", idx: "02", label: "Live HUD" },
-  { href: "#engines", idx: "03", label: "Tri-AI Lab" },
-  { href: "#hardware", idx: "04", label: "WebGPU & MX350" },
-  { href: "#passport", idx: "05", label: "Passport" },
-  { href: "#install", idx: "06", label: "Install" }
+  { href: "#sandbox", idx: "01", label: "Live Sandbox" },
+  { href: "#studio-showcase", idx: "02", label: "Studio & Benchmarks" },
+  { href: "#engines", idx: "03", label: "Architecture" },
+  { href: "#hardware", idx: "04", label: "WebGPU & Hub" },
+  { href: "#passport", idx: "05", label: "Passport & Awards" },
+  { href: "#install", idx: "06", label: "Releases & Install" }
 ];
 
 export default function Nav() {
+  const rel = useLiveReleaseMeta();
   const [hidden, setHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dlBusy, setDlBusy] = useState(false);
@@ -35,17 +36,12 @@ export default function Nav() {
     if (dlBusy) return;
     setDlBusy(true);
     try {
-      const res = await fetch(DOWNLOAD_URL, { method: "HEAD", cache: "no-store" });
-      if (res.ok) {
-        const a = document.createElement("a");
-        a.href = DOWNLOAD_URL;
-        a.download = "rookaxis-v4.3-mv3-extension.zip";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } else {
-        document.getElementById("install")?.scrollIntoView({ behavior: "smooth" });
-      }
+      const a = document.createElement("a");
+      a.href = DOWNLOAD_URL;
+      a.download = `rookaxis-chrome-mv3-v${rel.version}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch {
       document.getElementById("install")?.scrollIntoView({ behavior: "smooth" });
     } finally {
@@ -56,11 +52,11 @@ export default function Nav() {
   return (
     <header className={`${styles.header} ${hidden ? styles.hidden : ""}`}>
       <div className={styles.bar}>
-        {/* Cell 1: Official ROOKAXIS Lockup with >=16% clear space & zero glow/shadow */}
+        {/* Cell 1: Official ROOKAXIS Lockup */}
         <a href="#hero" className={styles.brand} aria-label="ROOKAXIS Home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand/knight-emblem-transparent.png"
+            src={withBasePath("/brand/knight-emblem-transparent.png")}
             alt=""
             width={28}
             height={28}
@@ -76,13 +72,19 @@ export default function Nav() {
           </span>
         </a>
 
-        {/* Cell 2: Release Badge */}
-        <div className={`${styles.metaCell} mono tnum`}>
+        {/* Cell 2: Live Release Tag Link */}
+        <a
+          href={GITHUB_RELEASES_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${styles.metaCell} mono tnum`}
+          title="View Automated GitHub Releases"
+        >
           <span className={styles.liveDot} aria-hidden="true" />
-          <span>v4.3 · MV3</span>
-        </div>
+          <span>v{rel.version} · MV3</span>
+        </a>
 
-        {/* Cells 3..8: Architectural Nav Links */}
+        {/* Cells 3..8: Primary Navigation */}
         <nav className={styles.nav} aria-label="Primary sections">
           {LINKS.map((l) => (
             <a key={l.href} href={l.href} className={styles.navLink}>
@@ -111,11 +113,10 @@ export default function Nav() {
           onClick={quickDownload}
           disabled={dlBusy}
           aria-busy={dlBusy}
-          data-cursor
         >
           {dlBusy ? <Spinner label="Starting download" /> : null}
           <span>Download .zip</span>
-          <span aria-hidden="true">+</span>
+          <span aria-hidden="true">&darr;</span>
         </button>
       </div>
 
