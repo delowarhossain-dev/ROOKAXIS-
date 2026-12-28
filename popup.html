@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ROOKAXIS v4.0 Control Center</title>
+  <link rel="stylesheet" href="assets/tokens/extension-ui.css">
+  <style>
+    :root {
+      /* ROOKAXIS brand tokens (assets/tokens/design-tokens.json) */
+      --bg: #111820;            /* Ink Graphite */
+      --s1: #202C38;            /* Slate Navy */
+      --s2: #18222D;
+      --border: rgb(135 148 155 / 18%);
+      --border-strong: rgb(135 148 155 / 32%);
+      --accent: #B7E36A;        /* Precision Lime */
+      --on-accent: #111820;
+      --text: #F4F6F3;          /* Chalk */
+      --text-sec: #D5DBD8;
+      --muted: #87949B;         /* Muted Steel */
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 332px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      padding: 12px;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+      gap: 6px;
+    }
+    .title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13.5px;
+      letter-spacing: 0.14em;
+    }
+    .title img {
+      width: 24px;
+      height: 24px;
+      flex: none;
+    }
+    .title small {
+      font-weight: 600;
+      font-size: 10.5px;
+      letter-spacing: 0;
+      color: var(--muted);
+    }
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--s2);
+      color: var(--accent);
+      border: 1px solid var(--border-strong);
+    }
+    .card {
+      background: var(--s1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 26px;
+      gap: 8px;
+      color: var(--text-sec);
+    }
+    select, button {
+      min-height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--s2);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease), color 140ms var(--ease), filter 140ms var(--ease);
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-gold {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+      font-weight: 700;
+      width: 100%;
+    }
+    .btn-gold:hover {
+      color: var(--on-accent);
+      filter: brightness(1.05);
+    }
+    input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 10.5px;
+      color: var(--muted);
+      line-height: 1.42;
+      margin: 8px 0 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <span class="title"><img src="icons/icon-48.png" alt="" width="24" height="24">ROOKAXIS <small>v4.0</small></span>
+    <div class="badges">
+      <span class="tag" id="pop-pass">Lv 1 · 0B</span>
+      <span class="tag" id="pop-rl">RL 0g</span>
+      <span class="tag" id="pop-iso">WebGPU</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span>HUD Layout</span>
+      <select id="pop-uimode">
+        <option value="simple">Simple Mode (Clean Native)</option>
+        <option value="studio">Pro Studio (4-Tab Drawer)</option>
+        <option value="passport">Passport &amp; Awards Drawer</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>Strategy Preset</span>
+      <select id="pop-preset">
+        <option value="unbeatable-gm">Unbeatable GM (3400+ · 0 CPL)</option>
+        <option value="point-max-gm">Point-Max GM (Human Optimal)</option>
+        <option value="crazy-tal-brilliance">Crazy Tal Brilliance (!!)</option>
+        <option value="dynamic-elo-match">Dynamic Elo Peer</option>
+        <option value="milli-hyper-reflex">1ms Hyper-Reflex</option>
+        <option value="bullet-demon">Bullet Demon (1+0)</option>
+        <option value="blitz-grinder">Blitz Grinder (3+0)</option>
+        <option value="positional-boa">Positional Boa (Lc0)</option>
+        <option value="sharp-attacker">Sharp Attacker</option>
+        <option value="maia-club-human">Maia Club Human</option>
+        <option value="custom">Custom Configuration</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>Active Engine</span>
+      <select id="pop-engine">
+        <option value="tri">Tri-AI (WebGPU + SF19 + Lc0)</option>
+        <option value="fusion">Dual Fusion (SF19 + Lc0)</option>
+        <option value="lc0">Leela Chess Zero (MCTS)</option>
+        <option value="sf19">Stockfish 19 Lite (NNUE)</option>
+        <option value="bridge">Local PC GPU Hub (WS)</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>Lc0 / Maia Net</span>
+      <select id="pop-net">
+        <option value="maia-1900">Maia 1900 (Master)</option>
+        <option value="maia-1500">Maia 1500 (Club)</option>
+        <option value="maia-1100">Maia 1100 (Casual)</option>
+        <option value="embedded">Lc0 T1-256x10 (GM)</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>Coach Language</span>
+      <select id="pop-lang">
+        <option value="bn">Banglish / BN</option>
+        <option value="en">English / EN</option>
+      </select>
+    </div>
+    <div class="row">
+      <span>HUD Theme</span>
+      <select id="pop-theme">
+        <option value="graphite">ROOKAXIS Ink Graphite</option>
+        <option value="emerald">Emerald Grandmaster</option>
+        <option value="amber">Leela Neural Amber</option>
+        <option value="arctic">Arctic High-Contrast</option>
+        <option value="stealth">Stealth Ghost Glass</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span>Show In-Game HUD</span>
+      <input type="checkbox" id="pop-hud">
+    </div>
+    <div class="row">
+      <span>Automatic Dynamic Elo</span>
+      <input type="checkbox" id="pop-dynelo">
+    </div>
+    <div class="row">
+      <span>1ms Bullet Reflex</span>
+      <input type="checkbox" id="pop-reflex">
+    </div>
+    <div class="row">
+      <span>Human Auto-Play</span>
+      <input type="checkbox" id="pop-automove">
+    </div>
+  </div>
+
+  <button type="button" class="btn-gold" id="pop-reset-pos">Unhide &amp; Reset HUD Position</button>
+  <p class="hint" id="pop-status">Hotkeys: Alt+U (Unbeatable), Alt+C (Hide), Alt+R (1ms), Alt+B (Tal !!), Alt+D (Dynamic Elo), Alt+L (BN/EN), Alt+M (Move).</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>
