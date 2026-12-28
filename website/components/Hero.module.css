@@ -1,0 +1,289 @@
+.hero {
+  position: relative;
+  min-height: 100svh;
+  padding-top: var(--nav-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+}
+.glCanvas,
+.knightCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.glCanvas {
+  z-index: 0;
+  pointer-events: none;
+}
+.knightCanvas {
+  z-index: 1;
+  pointer-events: none;
+}
+.topStrip {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(10, 14, 20, 0.55);
+  backdrop-filter: blur(4px);
+}
+.topStripGrid {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  font-size: 10.5px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+@media (min-width: 900px) {
+  .topStripGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.topCell,
+.topCellBetween {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.topCellBetween {
+  justify-content: space-between;
+}
+@media (min-width: 900px) {
+  .topCell,
+  .topCellBetween {
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border);
+  }
+  .topCellBetween:last-child {
+    border-right: 0;
+  }
+}
+.pulseWrap {
+  position: relative;
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+}
+.pulsePing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0.7;
+  animation: rxPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.pulseCore {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+@keyframes rxPing {
+  75%,
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+.stage {
+  position: relative;
+  z-index: 3;
+  padding-top: clamp(32px, 5vh, 64px);
+  padding-bottom: clamp(32px, 5vh, 64px);
+}
+.mask {
+  display: block;
+  overflow: hidden;
+}
+.taglineRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.monumental {
+  margin: 10px 0 0;
+  font-weight: 800;
+  font-size: clamp(3.3rem, 12.6vw, 11.8rem);
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+  color: var(--color-text);
+  user-select: none;
+}
+.wordLine {
+  display: inline-flex;
+  align-items: baseline;
+}
+.letterA {
+  position: relative;
+  display: inline-block;
+}
+.apexTri {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 9%;
+  width: 34%;
+  height: auto;
+}
+.regMark {
+  font-family: var(--font-mono);
+  font-size: 0.2em;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  vertical-align: super;
+  margin-left: 0.06em;
+  letter-spacing: 0;
+}
+.lowerGrid {
+  margin-top: clamp(24px, 4vh, 44px);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  align-items: end;
+}
+@media (min-width: 1024px) {
+  .lowerGrid {
+    grid-template-columns: 7fr 5fr;
+  }
+}
+.copyCol {
+  max-width: 610px;
+}
+.heroCopy {
+  margin: 0;
+  font-size: clamp(0.96rem, 1.2vw, 1.08rem);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+.heroCopy strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.ctaRow {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.microFoot {
+  margin-top: 14px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--color-text-muted);
+}
+.specimenCol {
+  display: flex;
+}
+@media (min-width: 1024px) {
+  .specimenCol {
+    justify-content: flex-end;
+  }
+}
+.specimenCard {
+  width: 100%;
+  max-width: 350px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(17, 24, 32, 0.84);
+  backdrop-filter: blur(10px);
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+}
+.knightShowcase {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  background: rgba(10, 14, 20, 0.65);
+}
+.heroKnightEmblem {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+}
+.specimenHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.lockupImg {
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+}
+.limeBadge {
+  padding: 3px 8px;
+  border: 1px solid rgba(183, 227, 106, 0.55);
+  background: rgba(183, 227, 106, 0.12);
+  color: var(--color-accent);
+  font-weight: 700;
+  font-size: 10px;
+}
+.specimenRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.limeText {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.bottomStrip {
+  position: relative;
+  z-index: 3;
+  border-top: 1px solid var(--color-border);
+  background: rgba(17, 24, 32, 0.88);
+  backdrop-filter: blur(10px);
+}
+.bottomGrid {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+@media (min-width: 640px) {
+  .bottomGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1080px) {
+  .bottomGrid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.telemetryCell {
+  display: flex;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+@media (min-width: 1080px) {
+  .telemetryCell {
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border);
+  }
+  .telemetryCell:last-child {
+    border-right: 0;
+  }
+}

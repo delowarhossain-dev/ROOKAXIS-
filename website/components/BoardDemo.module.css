@@ -1,0 +1,410 @@
+.posBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.posBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-canvas-raised);
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.posBtn:hover {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+.posBtnActive {
+  border-color: var(--color-accent);
+  background: rgba(183, 227, 106, 0.12);
+  color: var(--color-accent);
+}
+.sandboxShell {
+  display: grid;
+  grid-template-columns: 1fr;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-canvas-raised);
+}
+@media (min-width: 1040px) {
+  .sandboxShell {
+    grid-template-columns: 7fr 5fr;
+  }
+}
+.boardPane {
+  padding: clamp(16px, 2.5vw, 28px);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+@media (min-width: 1040px) {
+  .boardPane {
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border);
+  }
+}
+.boardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.turnTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dotLime {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--color-accent);
+}
+.dotSteel {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--color-text-muted);
+}
+.boardControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.miniAction {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.miniAction:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.boardStage {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+}
+.evalBar {
+  position: relative;
+  width: 18px;
+  flex: none;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-canvas);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.evalBlack {
+  width: 100%;
+  background: #0a0e14;
+  transition: height 420ms var(--ease);
+}
+.evalWhite {
+  flex: 1;
+  width: 100%;
+  background: var(--color-text);
+}
+.evalMidline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  background: var(--color-accent);
+}
+.boardSquareWrap {
+  width: 100%;
+  max-width: 520px;
+}
+.sqBtn {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pieceWhite {
+  font-size: clamp(24px, 3.6vw, 40px);
+  line-height: 1;
+  color: var(--color-text);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+.pieceBlack {
+  font-size: clamp(24px, 3.6vw, 40px);
+  line-height: 1;
+  color: #0a0e14;
+  filter: drop-shadow(0 0 1px rgba(244, 246, 243, 0.52));
+}
+.moveDot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+.captureRing {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 2px solid var(--color-accent);
+  pointer-events: none;
+}
+.boardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  font-size: 10.5px;
+  color: var(--color-text-muted);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.moveLogText {
+  color: var(--color-text);
+}
+
+/* RIGHT HUD REPLICA */
+.hudPane {
+  background: rgba(22, 31, 41, 0.72);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: opacity 220ms var(--ease);
+}
+.hudStealth {
+  opacity: 0.25;
+}
+.hudTopBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+  background: rgba(10, 14, 20, 0.72);
+  border-bottom: 1px solid var(--color-border);
+}
+.hudTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hudTopBtns {
+  display: flex;
+  gap: 6px;
+}
+.hudMiniBtn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-canvas-raised);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+.hudMiniBtnLime {
+  border-color: rgba(183, 227, 106, 0.6);
+  background: rgba(183, 227, 106, 0.14);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.hudMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(17, 24, 32, 0.75);
+}
+.metricCell {
+  padding: 12px 14px;
+  border-right: 1px solid var(--color-border);
+  display: grid;
+  gap: 4px;
+}
+.metricCell:last-child {
+  border-right: 0;
+}
+.metricLabel {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--color-text-muted);
+}
+.metricEval {
+  font-size: 20px;
+  color: var(--color-accent);
+}
+.metricVal {
+  font-size: 12px;
+  color: var(--color-text);
+}
+.hitTag {
+  font-size: 9px;
+  color: var(--color-accent);
+}
+.specialBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(183, 227, 106, 0.1);
+  font-size: 10.5px;
+  color: var(--color-accent);
+}
+.hudBlock {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+.blockHeader {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--color-text-muted);
+  margin-bottom: 10px;
+}
+.presetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.presetBtn {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-canvas-raised);
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.presetBtn:hover {
+  color: var(--color-text);
+}
+.presetBtnActive {
+  border-color: var(--color-accent);
+  background: rgba(183, 227, 106, 0.14);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.barsList {
+  display: grid;
+  gap: 10px;
+}
+.barItem {
+  display: grid;
+  gap: 4px;
+}
+.barMeta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+.barTrack {
+  height: 6px;
+  background: var(--color-canvas);
+  overflow: hidden;
+}
+.barFillLime {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width 360ms var(--ease);
+}
+.barFillSteel {
+  height: 100%;
+  background: rgba(135, 148, 155, 0.62);
+  transition: width 360ms var(--ease);
+}
+.motifsRow {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 9.5px;
+}
+.motifLime {
+  padding: 3px 8px;
+  border: 1px solid rgba(183, 227, 106, 0.6);
+  background: rgba(183, 227, 106, 0.12);
+  color: var(--color-accent);
+}
+.motifSteel {
+  padding: 3px 8px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.coachBlock {
+  padding: 16px 18px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.coachHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.langSwitch {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-canvas);
+}
+.langOn,
+.langOff {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.langOn {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+}
+.langOff {
+  background: transparent;
+  color: var(--color-text-muted);
+}
+.coachBody {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--color-text);
+}
