@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "ROOKAXIS \u2014 Chess Analysis & Engine Lab",
+  "short_name": "ROOKAXIS",
+  "version": "1.0.0",
+  "description": "Precision chess analysis, Multi-PV evaluation, Stockfish & Lc0 engine lab, and local training in Chrome.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open ROOKAXIS",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage"
+  ],
+  "optional_permissions": [
+    "nativeMessaging"
+  ]
+}

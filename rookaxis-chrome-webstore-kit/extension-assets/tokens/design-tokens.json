@@ -1,0 +1,21 @@
+{
+  "brand": "ROOKAXIS",
+  "tagline": "Think. Analyze. Improve.",
+  "colors": {
+    "inkGraphite": "#111820",
+    "slateNavy": "#202C38",
+    "chalk": "#F4F6F3",
+    "mutedSteel": "#87949B",
+    "precisionLime": "#B7E36A"
+  },
+  "typography": {
+    "primary": "Plus Jakarta Sans",
+    "fallback": "Inter, system-ui, sans-serif",
+    "headingWeight": 800,
+    "bodyWeight": 400,
+    "numericFeature": "tabular-nums"
+  },
+  "radius": { "small": 8, "medium": 12, "large": 16, "appTile": 22 },
+  "spacing": { "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "2xl": 32 },
+  "motion": { "fastMs": 120, "standardMs": 180, "slowMs": 260, "easing": "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+}

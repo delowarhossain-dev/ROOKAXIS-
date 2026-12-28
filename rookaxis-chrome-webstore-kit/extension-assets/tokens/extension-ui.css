@@ -1,0 +1,39 @@
+:root {
+  --rx-ink: #111820;
+  --rx-slate: #202C38;
+  --rx-chalk: #F4F6F3;
+  --rx-steel: #87949B;
+  --rx-lime: #B7E36A;
+  --rx-radius-sm: 8px;
+  --rx-radius-md: 12px;
+  --rx-radius-lg: 16px;
+  --rx-shadow-panel: 0 12px 32px rgb(0 0 0 / 16%);
+  --rx-font: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+}
+
+.rookaxis-root {
+  color: var(--rx-chalk);
+  background: var(--rx-ink);
+  font-family: var(--rx-font);
+  font-variant-numeric: tabular-nums;
+}
+.rookaxis-panel {
+  background: var(--rx-slate);
+  border: 1px solid rgb(135 148 155 / 18%);
+  border-radius: var(--rx-radius-lg);
+  box-shadow: var(--rx-shadow-panel);
+}
+.rookaxis-button-primary {
+  color: var(--rx-ink);
+  background: var(--rx-lime);
+  border: 0;
+  border-radius: var(--rx-radius-md);
+  font: 700 13px/1 var(--rx-font);
+  min-height: 40px;
+  padding: 0 16px;
+}
+.rookaxis-muted { color: var(--rx-steel); }
+.rookaxis-focus:focus-visible {
+  outline: 2px solid var(--rx-lime);
+  outline-offset: 3px;
+}
