@@ -118,8 +118,10 @@ test("no WebGL or video encoder still allows private replay, sound controls, stu
   await expect(dialog.getByRole("checkbox")).not.toBeChecked();
   const frame = dialog.locator("canvas");
   await expect(frame).toHaveAttribute("data-caption",/White versus Black/);
+  await expect(frame).not.toHaveAttribute("data-caption",/Secret|private/);
   await dialog.getByRole("checkbox").check();
-  await expect(frame).toHaveAttribute("data-caption",/A long private name versus Secret opponent/);
+  // Portrait titles can end in an ellipsis at different glyphs on Linux and Windows.
+  await expect(frame).toHaveAttribute("data-caption",/A long private(?: name|(?: n(?:am?)?)?…) versus Secret opponent/);
   await dialog.getByRole("checkbox").uncheck();
   await expect(frame).toHaveAttribute("data-caption",/White versus Black/);
   await expect(frame).not.toHaveAttribute("data-caption",/Secret|private/);
