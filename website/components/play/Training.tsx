@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Crosshair, Heart, Timer, Trophy, Zap } from "lucide-react";
+import { ArrowRight, Clapperboard, Crosshair, Heart, RotateCcw, Timer, Trophy, Zap } from "lucide-react";
 import { Chess, parseMove, type PlayMove } from "@/lib/chess";
 import { lineFor, puzzles } from "@/lib/study";
 import { answerRun, runExpired, startRun, validScores, type PuzzleRun, type RunScore } from "@/lib/training";
@@ -11,6 +11,9 @@ import { usePreferences } from "../Preferences";
 import { useDesk } from "./DeskContext";
 import { Frame, Player } from "./controls";
 import "./platform.css";
+import FilmPractice from "./FilmPractice";
+import RetryPractice from "./RetryPractice";
+import "./practice.css";
 
 function RunPosition({index,active,answer,panel}:{index:number;active:boolean;answer:(correct:boolean)=>void;panel:React.ReactNode}){
   const item=puzzles[index],black=item.fen.split(" ")[1]==="b",{props,done,at,waiting,game}=useTrainer(item.fen,item.san,black,true);
@@ -70,4 +73,23 @@ function Coordinates(){
     <section className="platform-surface"><span className="label">{t("Board vision","বোর্ড চেনা")}</span><h2>{t("Know every","চিনে নিন")} <em className="em">{t("square","প্রতিটি ঘর")}</em><i>.</i></h2><p className="desk-note">{t("Find the named square in 30 seconds. Coordinates disappear while the clock is running.","৩০ সেকেন্ডে বলা ঘর খুঁজুন। ঘড়ি চললে ঘরের নাম লুকিয়ে যাবে।")}</p><div className="run-scoreboard"><div><strong>{score}</strong><span>{t("Correct","ঠিক")}</span></div><div><strong>{left}s</strong><span>{t("Remaining","বাকি")}</span></div><div><strong>{misses}</strong><span>{t("Misses","ভুল")}</span></div></div><div className="coordinate-prompt" aria-live="polite">{active?<><span>{t("Find","খুঁজুন")}</span><strong>{target}</strong></>:started?t("Session complete","সেশন শেষ"):t("Ready when you are.","তৈরি হলে শুরু করুন।")}</div><p role="status" className="desk-note">{feedback}</p><button className="desk-button highlight" disabled={active} onClick={()=>{setScore(0);setMisses(0);setLeft(30);endAt(Date.now()+30000);setActive(true);markStarted(true);say("");next();}}>{started?t("Try again","আবার চেষ্টা"):t("Start 30 seconds","৩০ সেকেন্ড শুরু")}<Timer size={16}/></button><p className="desk-note">{t("Personal best","নিজের সেরা")}: <strong>{best}</strong></p></section>
   </div>;
 }
-export default function Training(){const {t}=usePreferences();const [tab,set]=useState<"sprint"|"coordinates">("sprint");return <div className="platform-page training-page"><div className="training-tabs" role="group" aria-label={t("Training type","অনুশীলনের ধরন")}><button aria-pressed={tab==="sprint"} onClick={()=>set("sprint")}><Zap size={17}/>{t("Tactics sprint","ট্যাকটিক্স স্প্রিন্ট")}</button><button aria-pressed={tab==="coordinates"} onClick={()=>set("coordinates")}><Crosshair size={17}/>{t("Coordinates","ঘর চেনা")}</button></div><div className={tab==="sprint"?"training-stage":""}>{tab==="sprint"?<PuzzleSprint/>:<Coordinates/>}</div></div>;}
+export default function Training({ number }: { number: number }) {
+  const {t} = usePreferences();
+  const {navigate} = useDesk();
+  const current = number >= 0 && number <= 5 ? number : 0;
+  const tabs = [
+    { Icon: Zap, name: t("Tactics sprint", "ট্যাকটিক্স স্প্রিন্ট") },
+    { Icon: Crosshair, name: t("Coordinates", "ঘর চেনা") },
+    { Icon: RotateCcw, name: t("My mistakes", "নিজের ভুল") },
+    { Icon: Clapperboard, name: t("Film studies", "ভিডিওর পাঠ") }
+  ];
+  return <div className="platform-page training-page">
+    <div className="training-tabs" role="group" aria-label={t("Training type", "অনুশীলনের ধরন")}>
+      {tabs.map(({Icon, name}, i) => <button key={i} aria-pressed={Math.min(current, 3) === i}
+        onClick={() => navigate("training", i === 3 && current >= 3 ? current : i)}><Icon size={17}/>{name}</button>)}
+    </div>
+    <div className={current === 1 ? "" : "training-stage"}>
+      {current === 0 ? <PuzzleSprint/> : current === 1 ? <Coordinates/> : current === 2 ? <RetryPractice/> : <FilmPractice key={current} index={current - 3}/>}
+    </div>
+  </div>;
+}

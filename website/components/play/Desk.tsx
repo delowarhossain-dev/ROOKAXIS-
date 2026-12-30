@@ -19,7 +19,7 @@ import Tournaments from "./Tournaments";
 import Studies from "./Studies";
 import Training from "./Training";
 import ChessMind from "./ChessMind";
-import { platformApi, type PlatformSession } from "@/lib/platform";
+import { isPagesPreview, platformApi, type PlatformSession } from "@/lib/platform";
 
 const themes=["sage","sand","slate","ink"] as const;
 const icons=[House,Gamepad2,Globe,Layers3,Puzzle,Zap,BookOpen,Trophy,NotebookPen,ChartNoAxesCombined,BrainCircuit,History];
@@ -69,6 +69,7 @@ export default function Desk(){
   const labels=[t("Lobby","লবি"),t("Play","খেলুন"),t("Online","অনলাইন"),t("Variants","ভ্যারিয়েন্ট"),t("Puzzles","পাজল"),t("Training","ট্রেনিং"),t("Openings","ওপেনিং"),t("Tournaments","টুর্নামেন্ট"),t("Studies","স্টাডি"),t("Analysis","বিশ্লেষণ"),"ChessMind",t("Library","লাইব্রেরি")];
   const blocked=t("Finish or resign your online game first.","আগে অনলাইন খেলা শেষ করুন বা হার মেনে নিন।");
   useEffect(()=>{
+    if(isPagesPreview())return;
     let alive=true,inflight=false;
     async function check(){
       if(inflight)return;inflight=true;
@@ -136,13 +137,13 @@ export default function Desk(){
   },[message]);
   const navigate=useCallback((dest:Mode,n=0)=>{
     if(locked&&dest!=="online"){notice(blocked);return;}
-    if(dest===mode&&!n)return;
+    if(dest===mode&&(n===number||(!n&&dest!=="training")))return;
     change(dest);pick(n);cue("switch");
     const url=PLAY+"?mode="+dest+(n?"&n="+n:"");
     if(dest===mode)history.replaceState(history.state,"",url);
     else history.pushState({},"",url);
     window.scrollTo({top:0,behavior:"instant"});
-  },[mode,cue,locked,blocked]);
+  },[mode,number,cue,locked,blocked]);
   const look=(game:RecordGame,at=game.moves.length)=>{
     if(locked)return;
     navigate("analysis");
@@ -167,7 +168,7 @@ export default function Desk(){
         </div>
         {!initialized?<div className="desk-skeleton" role="status">{t("Preparing the board…","বোর্ড তৈরি হচ্ছে…")}</div>:
           <motion.div className={"desk-body mode-"+mode} key={mode} initial={reduced?false:{opacity:.7,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.34,ease:[.22,.8,.2,1]}}>
-            {mode==="lobby"?<Lobby/>:mode==="coach"?<ChessMind/>:mode==="variants"?<Variants/>:mode==="tournaments"?<Tournaments/>:mode==="studies"?<Studies/>:mode==="training"?<Training/>:mode==="computer"?<PlayGame/>:mode==="online"?<PlatformOnline/>:mode==="analysis"?<Review initial={study} remember={setStudy}/>:
+            {mode==="lobby"?<Lobby/>:mode==="coach"?<ChessMind/>:mode==="variants"?<Variants/>:mode==="tournaments"?<Tournaments/>:mode==="studies"?<Studies/>:mode==="training"?<Training number={number}/>:mode==="computer"?<PlayGame/>:mode==="online"?<PlatformOnline/>:mode==="analysis"?<Review initial={study} remember={setStudy}/>:
               mode==="library"?<Library/>:<Practice kind={mode} number={number}/>}
           </motion.div>}
         <div className="desk-footer"><span>{t("For study and casual play. Keep engines off during live games.","অনুশীলন আর বন্ধুত্বপূর্ণ খেলার জন্য। লাইভ খেলায় ইঞ্জিন বন্ধ রাখুন।")}</span>

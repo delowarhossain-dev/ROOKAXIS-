@@ -1,7 +1,7 @@
 "use client";
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { ArrowRight,Check,Flag,Handshake,Link2,LoaderCircle,Radio,ShieldCheck,Users } from 'lucide-react';
-import { platformApi,platformPath,type PlatformSession,type PlatformGame } from '@/lib/platform';
+import { isPagesPreview,platformApi,platformPath,type PlatformSession,type PlatformGame } from '@/lib/platform';
 import { DEFAULT_POSITION,exportPgn,formatClock,replay,soundFor,type PlayMove,type Square } from '@/lib/chess';
 import { saveText } from '@/lib/download';
 import type { RecordGame } from '@/lib/match';
@@ -22,6 +22,7 @@ export default function PlatformOnline(){
   const [available,setAvailable]=useState<boolean|null>(null),[legacy,setLegacy]=useState(false),[shared,setShared]=useState<string|null>(null),[session,setSession]=useState<PlatformSession|null>(null);
   const [control,setControl]=useState('3+2'),[rated,setRated]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[invite,setInvite]=useState('');
   const [gameId,setGameId]=useState(''),[game,setGame]=useState<PlatformGame|null>(null),[seq,setSeq]=useState(0),[connection,setConnection]=useState('connecting'),[pending,setPending]=useState(false),[confirm,setConfirm]=useState(false),[flip,setFlip]=useState(false),[tick,setTick]=useState(0),[archive,setArchive]=useState<Archive[]>([]);
+  const [preview,setPreview]=useState(false);
   const [healthAttempt,retryHealth]=useState(0);
   const [nextCursor,setNextCursor]=useState<string|null>(null),[archiveLoading,setArchiveLoading]=useState(false),[archiveError,setArchiveError]=useState(''),[archiveAttempt,retryArchive]=useState(0);
   const archiveEpoch=useRef(0);
@@ -32,7 +33,7 @@ export default function PlatformOnline(){
     try{const me=await platformApi<PlatformSession|null>('/api/v1/me');setSession(me);currentUser.current=me?.user.id??'';if(me?.activeGameId)setGameId(me.activeGameId);else if(me?.matchmaking){setGameId('');setGame(null);gameRef.current=null;}}
     catch{setSession(null);currentUser.current='';}
   },[]);
-  useEffect(()=>{let alive=true;setAvailable(null);void platformApi('/api/v1/health').then(()=>{if(alive){setAvailable(true);void refresh();}}).catch(()=>{if(alive)setAvailable(false);});return()=>{alive=false;};},[refresh,healthAttempt]);
+  useEffect(()=>{if(isPagesPreview()){setPreview(true);setAvailable(false);return;}let alive=true;setAvailable(null);void platformApi('/api/v1/health').then(()=>{if(alive){setAvailable(true);void refresh();}}).catch(()=>{if(alive)setAvailable(false);});return()=>{alive=false;};},[refresh,healthAttempt]);
   useEffect(()=>{if(!available||legacy)return;const id=setInterval(()=>void refresh(),2500);return()=>clearInterval(id);},[available,legacy,refresh]);
   useEffect(()=>{
     const epoch=++archiveEpoch.current;setArchive([]);setNextCursor(null);setArchiveError('');setArchiveLoading(!!session);
@@ -52,7 +53,7 @@ export default function PlatformOnline(){
     if(gameId&&game?.result)releaseFinishedGame(gameId);
     return()=>protect(false);
   },[session?.activeGameId,gameId,game?.result,protect,releaseFinishedGame]);
-  useEffect(()=>{if(gameId&&game?.result)return;const id=setInterval(()=>setTick(x=>x+1),100);return()=>clearInterval(id);},[gameId,game?.result]);
+  useEffect(()=>{if(!gameId||!game||game.result)return;const id=setInterval(()=>setTick(x=>x+1),100);return()=>clearInterval(id);},[gameId,!!game,game?.result]);
   useEffect(()=>{
     if(!gameId||!session)return;let alive=true,retries=0,timer:ReturnType<typeof setTimeout>;setGame(null);gameRef.current=null;setError('');setConnection('connecting');
     async function connect(){
@@ -93,7 +94,7 @@ export default function PlatformOnline(){
   if(legacy)return <><div className="platform-legacy-bar"><span>{t('Guest casual rooms','Guest casual rooms')}</span><button className="desk-button" onClick={()=>{setLegacy(false);history.replaceState({},'',location.pathname+'?mode=online');}}>{t('Account platform','Account platform')}<ArrowRight size={15}/></button></div><Online/></>;
   return <div className="platform-page platform-online">
     <header className="platform-intro"><div><p className="desk-eyebrow">ROOKAXIS / PLAY BETA</p><h2>{t('A real game.','একটি সত্যিকারের খেলা।')}<em>{t('Your next chapter.','আপনার পরের অধ্যায়।')}</em></h2><p>{t('Find a human opponent, build a rating, and return to every move. Your Studio board is ready.','প্রতিপক্ষ খুঁজুন, rating গড়ুন, প্রতিটি চালে ফিরে আসুন। আপনার Studio board প্রস্তুত।')}</p></div><span className={'platform-live '+(available?'is-live':'')} role="status"><Radio size={14}/>{available===null?t('Connecting','সংযোগ হচ্ছে'):available?t('Platform online','Platform সচল'):t('Online play unavailable','অনলাইন খেলা এখন অনুপলব্ধ')}</span></header>
-    {available===false?<section className="platform-offline" aria-labelledby="platform-unavailable-title"><ShieldCheck size={28}/><h3 id="platform-unavailable-title">{t('Keep playing while online play is unavailable.','অনলাইন খেলা বন্ধ থাকলেও খেলে যান।')}</h3><p>{t('We cannot connect to the account service. Sign-in, online matches and cloud game history are unavailable on this connection. You can still play on this device or solve puzzles.','Account service-এর সঙ্গে সংযোগ হচ্ছে না। এই সংযোগে sign-in, অনলাইন খেলা ও cloud game history পাওয়া যাচ্ছে না। এই ডিভাইসে খেলতে বা puzzle সমাধান করতে পারেন।')}</p><div className="platform-offline-actions"><button className="desk-button highlight" onClick={()=>navigate('computer')}>{t('Play on this device','এই ডিভাইসে খেলুন')}<ArrowRight size={17}/></button><button className="desk-button" onClick={()=>navigate('puzzles')}>{t('Solve puzzles','Puzzle সমাধান করুন')}</button><button className="desk-button" onClick={()=>retryHealth(x=>x+1)}>{t('Retry connection','আবার সংযোগ করুন')}</button></div><p>{t('Games played on this device stay in this browser. They do not affect your online rating.','এই ডিভাইসের খেলা এই browser-এ সংরক্ষিত থাকে। এতে অনলাইন rating বদলায় না।')}</p></section>:available===null?<p role="status"><LoaderCircle className="spin"/>{t('Checking the playing hall…','খেলার ঘর প্রস্তুত হচ্ছে…')}</p>:<>
+    {available===false?<section className="platform-offline" aria-labelledby="platform-unavailable-title"><ShieldCheck size={28}/><h3 id="platform-unavailable-title">{t('Keep playing while online play is unavailable.','অনলাইন খেলা বন্ধ থাকলেও খেলে যান।')}</h3><p>{preview?t('This GitHub Pages preview includes local games, analysis and training. Accounts and online matches require the Rookaxis server.','GitHub Pages প্রিভিউতে লোকাল খেলা, বিশ্লেষণ ও অনুশীলন চালু আছে। অ্যাকাউন্ট ও অনলাইন খেলার জন্য Rookaxis সার্ভার প্রয়োজন।'):t('We cannot connect to the account service. Sign-in, online matches and cloud game history are unavailable on this connection. You can still play on this device or solve puzzles.','Account service-এর সঙ্গে সংযোগ হচ্ছে না। এই সংযোগে sign-in, অনলাইন খেলা ও cloud game history পাওয়া যাচ্ছে না। এই ডিভাইসে খেলতে বা puzzle সমাধান করতে পারেন।')}</p><div className="platform-offline-actions"><button className="desk-button highlight" onClick={()=>navigate('computer')}>{t('Play on this device','এই ডিভাইসে খেলুন')}<ArrowRight size={17}/></button><button className="desk-button" onClick={()=>navigate('puzzles')}>{t('Solve puzzles','Puzzle সমাধান করুন')}</button>{preview?<button className="desk-button" onClick={()=>navigate('training',3)}>{t('Film studies','ভিডিওর পাঠ')}</button>:<button className="desk-button" onClick={()=>retryHealth(x=>x+1)}>{t('Retry connection','আবার সংযোগ করুন')}</button>}</div><p>{t('Games played on this device stay in this browser. They do not affect your online rating.','এই ডিভাইসের খেলা এই browser-এ সংরক্ষিত থাকে। এতে অনলাইন rating বদলায় না।')}</p></section>:available===null?<p role="status"><LoaderCircle className="spin"/>{t('Checking the playing hall…','খেলার ঘর প্রস্তুত হচ্ছে…')}</p>:<>
       {game?<Frame flip={flip} rotate={()=>setFlip(!flip)} finished={!!game.result} panel={<div className="platform-game-panel">
         <div className="platform-game-title"><span>{game.control} · {game.rated?t('Rated','Rated'):t('Casual','Casual')}</span><span className="platform-live"><Radio size={12}/>{connection}</span></div>
         {game.result&&completed?<GameResult id={gameId} white={completed.white} black={completed.black} plies={game.moves.length} result={{

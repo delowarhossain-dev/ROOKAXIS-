@@ -18,6 +18,7 @@ import { type ReviewState, type Study, useDesk } from "./DeskContext";
 import { Frame, Moves, PgnButton, Player, Tool, Travel, useColor, usePlayback, useResult } from "./controls";
 import { useEngine } from "./useEngine";
 import GameReport, { QualityBadge } from "./GameReport";
+import { SaveRetries } from "./RetryPractice";
 
 const example="1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#";
 const blank:RecordGame={id:"blank",start:DEFAULT_POSITION,moves:[],white:"White",black:"Black",ended:null,kind:"study",date:0};
@@ -251,6 +252,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
       </button>
     </div>
     <EvaluationGraph rows={rows} history={history} at={at} jump={jump}/>
+    {viewed && !running && grades.length > 0 && <SaveRetries key={record.id} grades={grades} history={history} side={record.kind==="local"?undefined:record.side}/>}
     <GameReport grades={grades} history={history} at={at} jump={jump} running={running}/>
     {viewed&&worst.at>0&&<button className="review-turn" onClick={()=>jump(worst.at-1)}>
       {t("Largest swing","বড় পরিবর্তন")}　{history[worst.at-1]?.san}
