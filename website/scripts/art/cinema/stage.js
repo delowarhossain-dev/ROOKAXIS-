@@ -99,7 +99,7 @@ export async function createStage(width,height,install) {
     view({look:[0,1.6,0],radius:6,elev:5,...lens});
     return frame();
   }
-  function game({ply=0,action=null,progress=1,choice="",marks:lights=[],hide=[],fx,focus,...lens}) {
+  function game({ply=0,action=null,progress=1,choice="",travel=[],marks:lights=[],hide=[],fx,focus,...lens}) {
     clear();
     studio.board.visible=true;
     studio.theme(score.slug==="passing"?"sand":score.slug==="queen"?"sage":"slate");
@@ -113,6 +113,17 @@ export async function createStage(width,height,install) {
       const onTarget = move && move.taken===square;
       if(onTarget && progress>=.57) continue;
       const {group,model,shade}=man(type,color,square);
+      // Independent paths let the two pieces of a castle land in sequence.
+      // Paths are evaluated from a legal source position even when reversing.
+      const path=travel.find(item=>item.from===square);
+      if(path){
+        const rise=Math.sin(Math.PI*path.at);
+        group.position.lerp(position(path.to),path.at);
+        group.position.z+=(path.arc??0)*rise;
+        model.position.y=(path.lift??.33)*rise;
+        model.rotation.z=rise*(path.lean??.059);
+        shade.scale.multiplyScalar(1+.33*rise);
+      }
       if (move && move.from===square) {
         const x = clamp(progress);
         const life = phase(x,.07,.9);

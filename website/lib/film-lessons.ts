@@ -10,6 +10,7 @@ export type FilmLesson = {
   start: string;
   san: string[];
   leadIn: string[];
+  alternative?: { san: [string, string]; explanation: Copy };
   prompts: Copy[];
   clues: Copy[];
   ending: Copy;
@@ -66,6 +67,20 @@ export const filmLessons: FilmLesson[] = [
     prompts: [["Black played 24…d5. How can your rook give mate without moving?", "কালো ২৪…d5 খেলেছে। নৌকা না সরিয়েই কীভাবে নৌকার চেকে মাত দেবেন?"]],
     clues: [["Which square did the pawn cross? Your e5 pawn can capture there only on this turn.", "বোড়েটি কোন ঘর পেরিয়ে এসেছে? শুধু এই চালেই আপনার e5-এর বোড়ে সেই ঘরে গিয়ে ওকে নিতে পারে।"]],
     ending: ["En passant takes the pawn on d5 while your pawn lands on d6. Both d5 and e5 clear, so the rook on a5 checks h5. Your king guards g6 and h6. Black’s own pawns block g4 and h4.", "এন পাসাঁ চালে সাদা বোড়ে d6-এ যায় আর কালোর d5-এর বোড়ে উঠে যায়। d5 ও e5 খালি হওয়ায় a5-এর নৌকা h5-এ চেক দেয়। আপনার রাজা g6 ও h6 পাহারা দিচ্ছে। কালোর নিজের বোড়ে g4 আর h4 আটকে রেখেছে।"]
+  },
+  {
+    slug: "castle",
+    title: films.castle.title,
+    start: "8/8/8/8/4p1p1/4pkp1/8/2N1K2R w K - 0 35",
+    leadIn: [],
+    san: ["O-O#"],
+    prompts: [["White can still castle. How can you check on f1 and guard g2 in the same move?", "সাদার কাসলিংয়ের অধিকার আছে। কীভাবে একই চালে f1 থেকে চেক দেবেন আর g2 পাহারা দেবেন?"]],
+    clues: [["Move the king two squares towards the rook. The rook will cross over to f1.", "রাজার চাল দিন নৌকার দিকে দুই ঘর। নৌকা রাজাকে পেরিয়ে f1-এ আসবে।"]],
+    ending: ["Castling brings the rook to f1 and the king to g1. The rook checks, the king guards g2 and the knight covers e2. Black’s pawns block the other side exits.", "কাসলিংয়ে নৌকা f1 থেকে চেক দেয়। g1-এর রাজা g2 আর c1-এর ঘোড়া e2 পাহারা দেয়। বাকি পাশের ঘরগুলো কালোর নিজের বোড়ে আটকে রেখেছে।"],
+    alternative: {
+      san: ["Rf1+", "Kg2"],
+      explanation: ["The rook checks, but your king is still on e1. Black escapes to g2. Try moving your king first.", "নৌকা চেক দিয়েছে, কিন্তু আপনার রাজা এখনও e1-এ। কালো g2-এ পালায়। এবার আগে আপনার রাজা চালুন।"]
+    }
   }
 ];
 

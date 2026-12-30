@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { Chess, SQUARES, type Square, type PieceSymbol, type Color } from "chess.js";
 import { useReducedMotion } from "motion/react";
-import type { PlayMove, Promotion, Turn } from "@/lib/chess";
+import { castledRook, type PlayMove, type Promotion, type Turn } from "@/lib/chess";
 import { usePreferences } from "./Preferences";
 import ChessPieceSvg from "./ChessPieceSvg";
 import { Modal } from "./Common";
@@ -177,17 +177,18 @@ export default function Board({fen,onPlay,disabled=false,flip=false,last,hint,co
     board.current?.querySelector<HTMLButtonElement>('[data-square="'+square+'"]')?.focus();
   }
   const ghostPiece=held?game.get(held):null;
-  const fromIndex=last?order.indexOf(last.from):0;
-  const toIndex=last?order.indexOf(last.to):0;
+  const castle=rules?undefined:castledRook(game,last);
   const boardName=label||t("Chessboard","দাবার বোর্ড");
   const targets=rules?.targets||legal.map(m=>m.to);
-  const scene:SceneState={fen,flip,hold:held,last,hint,selected,legal:targets,check:check||null,focus:active&&keyFocus?focus:null,theme,coordinates};
+  const scene:SceneState={fen,flip,hold:held,last,castle,hint,selected,legal:targets,check:check||null,focus:active&&keyFocus?focus:null,theme,coordinates};
   return <div className={"board-shell palette-"+theme+(is3d?" in-3d":"")}>
     <div className={"chess-board"+(active?" interactive":"")+(held?" grabbing":"")} ref={board}
       role="group" aria-label={boardName} onPointerDown={down} onPointerUp={up} onPointerMove={move} onPointerCancel={up} onLostPointerCapture={up}
       onClick={e=>{const sq=pointerSquare.current;if(e.detail>0&&!dragged.current&&sq&&(rules?.chooseTarget||game.get(sq)?.color!==game.turn()))activate(sq);}}>
       {order.map((sq,i)=>{
         const piece=game.get(sq);
+        const path=last?.to===sq?last:castle?.to===sq?castle:undefined;
+        const source=path?order.indexOf(path.from):i;
         const own=piece?.color===game.turn();
         const target=targets.includes(sq);
         const isLight=(Math.floor(i/8)+i%8)%2===0;
@@ -201,8 +202,8 @@ export default function Board({fen,onPlay,disabled=false,flip=false,last,hint,co
           onClick={e=>{if(e.detail===0)activate(sq);}}>
           {coordinates&&i%8===0&&<small className="rank">{sq[1]}</small>}
           {coordinates&&i>=56&&<small className="file">{sq[0]}</small>}
-          {piece&&<span className={"stone"+(last?.to===sq?" arrives":"")} key={symbol(piece.color,piece.type)+String(last?.from)}
-            style={last?.to===sq?{"--sx":(fromIndex%8-toIndex%8)*100+"%","--sy":(Math.floor(fromIndex/8)-Math.floor(toIndex/8))*100+"%"} as React.CSSProperties:undefined}>
+          {piece&&<span className={"stone"+(path?" arrives":"")+(path&&castle?(path===castle?" castle-rook":" castle-king"):"")} key={symbol(piece.color,piece.type)+String(path?.from)}
+            style={path?{"--sx":(source%8-i%8)*100+"%","--sy":(Math.floor(source/8)-Math.floor(i/8))*100+"%"} as React.CSSProperties:undefined}>
             <ChessPieceSvg piece={symbol(piece.color,piece.type)}/>
           </span>}
         </button>;

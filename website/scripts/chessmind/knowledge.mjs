@@ -1,7 +1,7 @@
 import { Chess, SQUARES } from "chess.js";
 import { studyPosition, legalPv } from "./position.mjs";
 
-export const knowledgeInfo={count:7,version:"rookaxis-lessons-3"};
+export const knowledgeInfo={count:7,version:"rookaxis-lessons-4"};
 const lessons=[
   {id:"mate",title:"The mating net"},
   {id:"checks",title:"Checks and legal replies",en:"When your king is in check, every legal move must remove that check. Examine king moves, captures and blocks where available.",bn:"রাজা কিস্তিতে থাকলে প্রতিটি বৈধ চালে কিস্তি সরাতে হবে। রাজার চাল, আক্রমণকারী ঘুঁটি খাওয়া এবং সম্ভব হলে বাধা দেওয়ার উপায় দেখুন।"},
@@ -60,6 +60,31 @@ export function describeStep(fen, uci, locale = "en") {
   const { san, from, to, promotion, captured } = move;
   const enemyKing = board.findPiece({type:"k", color:board.turn()})[0];
   const mates = board.isCheckmate();
+  if (move.isKingsideCastle() || move.isQueensideCastle()) {
+    const short = move.isKingsideCastle();
+    const rookFrom = (short ? "h" : "a") + from[1];
+    const rookTo = (short ? "f" : "d") + from[1];
+    const details = [t(san+" castles "+(short?"kingside":"queenside")+". The king goes from "+from+" to "+to+" and the rook from "+rookFrom+" to "+rookTo+".",
+      san+" চালে "+(short?"ছোট":"বড়")+" কাসলিং হয়। রাজা "+from+" থেকে "+to+"-এ আর নৌকা "+rookFrom+" থেকে "+rookTo+"-এ যায়।")];
+    if (board.isCheck()) {
+      const checks = board.attackers(enemyKing,move.color);
+      if (checks.includes(rookTo)) details.push(t("The rook on "+rookTo+" checks the king on "+enemyKing+".",
+        rookTo+"-এর নৌকা "+enemyKing+"-এ রাজাকে কিস্তি দেয়।"));
+      else details.push(t("The king on "+enemyKing+" is in check.",enemyKing+"-এর রাজা কিস্তিতে।"));
+      // Contrast with a rook-only check only if that move and the escape are legal.
+      const rookOnly = new Chess(fen).moves({square:rookFrom,verbose:true}).find(m => m.to===rookTo);
+      if (mates && rookOnly?.san.endsWith("+")) {
+        const replies = new Chess(rookOnly.after).moves({verbose:true});
+        const escape = replies.find(reply => reply.piece==="k" && board.attackers(reply.to,move.color).includes(to));
+        if (escape) details.push(t("After "+rookOnly.san+", "+(move.color==="w"?"Black":"White")+" can play "+escape.san+". The king on "+to+" now guards "+escape.to+".",
+          rookOnly.san+" দিলে "+escape.san+" খেলা যায়। কাসলিংয়ে "+to+"-এর রাজা "+escape.to+" পাহারা দেয়।"));
+      }
+      if (mates) details.push(t("Checkmate.","কিস্তিমাত।"));
+      else if (board.moves().length===1) details.push(t("The only reply is "+board.moves()[0]+".","একমাত্র জবাব "+board.moves()[0]+"।"));
+    } else if (board.isStalemate()) details.push(t("Stalemate.","স্টেলমেট।"));
+    if (!mates && !board.isStalemate() && board.isDrawByFiftyMoves()) details.push(t("This reaches the fifty-move draw condition.","পঞ্চাশ চালের ড্রয়ের শর্ত পূরণ হয়েছে।"));
+    return details.join(" ");
+  }
   if (promotion) {
     const draws = new Chess(fen).moves({square:from,verbose:true}).filter(other =>
       other.to === to && other.lan !== uci && new Chess(other.after).isStalemate());
@@ -94,10 +119,6 @@ export function describeStep(fen, uci, locale = "en") {
     san+" দেওয়ার পর একটিই বৈধ জবাব আছে, "+replies[0]+"।");
   if (board.isCheck()) return t(san+" checks the king on "+enemyKing+". There are "+replies.length+" legal replies.",
     san+" দিয়ে "+enemyKing+"-এ কিস্তি। "+replies.length+"টি বৈধ জবাব আছে।");
-  if (move.isKingsideCastle() || move.isQueensideCastle()) {
-    const rook = (move.isKingsideCastle() ? "f" : "d") + to[1];
-    return t(san+" moves the king to "+to+" and the rook to "+rook+".",san+" চালে রাজা "+to+" আর নৌকা "+rook+"-এ যায়।");
-  }
   if (promotion) return t(san+" promotes the pawn to a "+piece(promotion)+" on "+to+".",san+" চালে "+to+"-এ বোড়ে থেকে "+piece(promotion)+" হয়েছে।");
   if (captured) return t(san+" takes the "+piece(captured)+" on "+to+". Look for a recapture.",
     san+" দিয়ে "+to+"-এর "+piece(captured)+" খাওয়া হয়েছে। পাল্টা খাওয়ার পথ দেখুন।");

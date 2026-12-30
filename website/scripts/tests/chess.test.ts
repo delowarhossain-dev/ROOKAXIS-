@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Chess, DEFAULT_POSITION, exportPgn, formatClock, importGame, parseMove, replay, verdict } from "../../lib/chess";
+import { Chess, DEFAULT_POSITION, castledRook, exportPgn, formatClock, importGame, parseMove, replay, verdict } from "../../lib/chess";
 import { clocks, finishMatch, flag, makeMatch, onFlag, playMove, takeBack } from "../../lib/match";
 import { complete, localDay, progress, readArchive, savedMatch, saveGame, streak, writeStore } from "../../lib/storage";
 import { lineFor, openings, puzzles, recognizeOpening } from "../../lib/study";
@@ -29,6 +29,18 @@ test("all 26 opening drills are legal and recognized after the identifying move"
   assert.equal(recognizeOpening(["e4","c5"])?.name,"Sicilian Defense");
   assert.equal(recognizeOpening(["e4"]),undefined);
 });
+test("Studio and Classic recover the rook move on either wing and ignore unrelated moves",()=>{
+  for(const [side,king,rook] of [["w","e1g1","h1f1"],["w","e1c1","a1d1"],["b","e8g8","h8f8"],["b","e8c8","a8d8"]]){
+    const board=new Chess("r3k2r/8/8/8/8/8/8/R3K2R "+side+" KQkq - 0 1");
+    const last=parseMove(king);
+    assert.equal(castledRook(board,last),undefined);
+    board.move(last);
+    assert.deepEqual(castledRook(board,last),{from:rook.slice(0,2),to:rook.slice(2)});
+    assert.equal(castledRook(board,parseMove(rook)),undefined);
+  }
+  assert.equal(castledRook(new Chess("4k3/8/8/8/8/8/8/K4RQ1 b - - 0 1"),parseMove("e1g1")),undefined);
+});
+
 test("castling, en passant and underpromotion survive export and import",()=>{
   const castle=new Chess();
   for(const san of ["e4","e5","Nf3","Nc6","Bc4","Nf6","O-O"])castle.move(san);

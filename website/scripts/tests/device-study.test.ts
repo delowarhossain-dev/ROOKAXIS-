@@ -77,6 +77,25 @@ test("en passant coaching follows the removed pawn and the real checker for eith
   assert.equal(describeStep(fen.replace(" d6 ", " - "),"e5d6"),"");
 });
 
+test("castling includes both pieces, the defended escape, and only legal alternatives", () => {
+  const fen = lessonStart(filmLessons.find(v => v.slug === "castle")!);
+  const text = describeStep(fen,"e1g1");
+  assert.match(text,/O-O# castles kingside.*e1 to g1.*h1 to f1.*rook on f1 checks the king on f3/);
+  assert.match(text,/Rf1\+.*Black can play Kg2.*king on g1 now guards g2.*Checkmate/);
+  assert.match(describeStep(fen,"e1g1","bn"),/কাসলিং.*e1.*g1.*h1.*f1.*Rf1\+.*Kg2.*g2 পাহারা.*কিস্তিমাত/);
+  assert.match(describeStep(fen,"h1f1"),/forces Kg2/);
+  assert.equal(describeStep(fen.replace(" K ", " - "),"e1g1"),"");
+  const black = "r3k3/8/3K4/8/8/8/8/8 b q - 0 1";
+  assert.match(describeStep(black,"e8c8"),/O-O-O\+ castles queenside.*e8 to c8.*a8 to d8.*rook on d8 checks the king on d6/);
+  assert.doesNotMatch(describeStep(black,"e8c8"),/Checkmate|can play/);
+  const quiet = describeStep("4k3/8/8/8/8/8/8/R3K3 w Q - 0 1","e1c1");
+  assert.match(quiet,/e1 to c1.*a1 to d1/);
+  assert.doesNotMatch(quiet,/check/i);
+  const coaching = buildCoaching({fen,lines:[{uci:"e1g1",pv:legalPv(fen,["e1g1"])!}]});
+  assert.match(coaching.paragraphs.join(" "),/guards g2/);
+  assert.ok(coaching.sources.some(item=>item.id==="mate"));
+});
+
 test("a mating net uses the actual checker, including a discovered check, and drops opening advice",()=>{
   const fen = "7k/5K2/7B/8/8/8/8/7R w - - 0 1";
   const pv = legalPv(fen,["h6g5"])!;

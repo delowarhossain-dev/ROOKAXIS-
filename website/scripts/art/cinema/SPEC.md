@@ -1,10 +1,10 @@
 # Rookaxis film studies
 
-Three original chess shorts share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
+Four original chess shorts share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
 
 ## Shot list
 
-Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js) or [passing.js](passing.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
+Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js), [passing.js](passing.js) or [castle.js](castle.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
 
 | The price of a queen | Picture and sound |
 | --- | --- |
@@ -37,7 +37,18 @@ Times are in seconds. [beats.json](beats.json) is the edit list for both aspect 
 | 32.6–41.2 | Show the squares guarded by the white king and blocked by Black’s own pawns. Confirm the mate. |
 | 41.2–46 | Return to the rook and invite the viewer to play. |
 
-The last film begins at `8/3p2K1/8/R3P2k/6pp/8/8/8 b - - 0 24`. After `24…d5` the builder checks for the en passant target and the unique mate `25. exd6#`. [dust.js](dust.js) samples the pawn’s triangles by surface area and binds 40,800 particles to the same plane as the lacquer cut. [lens.js](lens.js) uses scene depth and a 21-tap disk for the focus pulls. The WebGL passes run during production only.
+*The vanishing pawn* begins at `8/3p2K1/8/R3P2k/6pp/8/8/8 b - - 0 24`. After `24…d5` the builder checks for the en passant target and the unique mate `25. exd6#`. [dust.js](dust.js) samples the pawn’s triangles by surface area and binds 40,800 particles to the same plane as the lacquer cut. [lens.js](lens.js) uses scene depth and a 21-tap disk for the focus pulls. The WebGL passes run during production only.
+
+| The last exit | Picture and sound |
+| --- | --- |
+| 0–8.4 | Trace the black king’s surface contours. Find the four pawns that surround it. |
+| 8.4–16.2 | 35. Rf1+ and the only defence, 35…Kg2. The pawn wall comes into focus. |
+| 16.2–23 | Rewind the felt and spring sounds with the two pieces. Pause at 20.8 in interactive mode. |
+| 23–31.2 | 35. O-O#. A second, higher path takes the rook across the king. The two landings pan apart. |
+| 31.2–39.9 | Trace all eight neighbouring squares, then return to the position before castling. |
+| 39.9–50 | Compare the two continuations with matched cameras and invite the viewer onto the board. |
+
+[The shot plan](CASTLE.md) sets the handoff at frame 624. A mesh section in [engrave.js](engrave.js) follows the actual black king. The builder checks both the rejected line and the unique mate. Gallery photographs come from non-spoiler frames of the finished wide edits, including the original 22-second film.
 
 The longer film uses the line `1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#`. The promotion film starts at `8/4NPBk/5K2/8/8/8/8/8 w - - 0 1`. The builder replays SAN with chess.js and verifies the four promotions against the rules. The [lesson definitions](../../../lib/film-lessons.ts) remain the source of truth.
 
@@ -67,7 +78,7 @@ $env:ROOMS_DATABASE='cinema/rooms.sqlite'
 npm run dev -- --webpack -p 3000
 ```
 
-In a second terminal, capture the screens and check the report before preparing the edit. For a standalone short, omit the capture and pass `--film fourth` or `--film passing` to each sound and renderer command. The default `--film all` processes all three. The renderer also accepts `--film both` for the earlier pair.
+In a second terminal, capture the screens and check the report before preparing the edit. For a standalone short, omit the capture and pass `--film fourth`, `--film passing` or `--film castle` to each sound and renderer command. The default `--film all` processes all four. The renderer also accepts `--film both` for the earlier pair.
 
 ```sh
 node scripts/art/cinema/capture.cjs
@@ -76,13 +87,17 @@ python -B scripts/art/cinema/render.py --mode proof
 python -B scripts/art/cinema/render.py --mode animatic
 ```
 
-The six generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait,passing,passing-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
+The eight generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait,passing,passing-portrait,castle,castle-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
 
 ```sh
 python -B scripts/art/cinema/render.py --mode render
 python -B scripts/art/cinema/render.py --mode poster
 python -B scripts/art/cinema/render.py --mode verify
+python -B scripts/art/cinema/stills.py
+python -B scripts/art/cinema/audit_frames.py castle
 npm test
 ```
+
+The frame audit decodes the final MP4 in both layouts, counts identical neighbours and low-light frames (mean channel value below 4 on a 0–255 scale), then writes a review sheet with two samples per shot. Pass a different film ID to inspect another edit.
 
 The renderer caches encoded shots by scene inputs and resumes interrupted jobs. Select a cut with `--film queen --layout portrait --only-cuts 5,6`, then assemble a complete set with `--mode encode`. Use `--mode proof --times 2.46,23.9,38.6` for focused checks. Rebuild the static site after replacing any published asset. The published files live in `public/studio/`. Intermediate captures, editor projects, WAVs, animatics, frame proofs and render caches stay in the ignored output directory.

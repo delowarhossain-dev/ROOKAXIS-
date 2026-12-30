@@ -5,6 +5,21 @@ export type { Color, Move, PieceSymbol, Square };
 export type Promotion = "q"|"r"|"b"|"n";
 export type PlayMove = (from:Square, to:Square, promotion?:Promotion) => void;
 export type Turn = Pick<Move,"from"|"to">;
+
+// Some boards receive only the last pair of squares and the resulting FEN.
+// Only infer a second moving piece for a completed orthodox castle.
+export function castledRook(board: Chess, last?: Turn): Turn | undefined {
+  if (!last || (last.from !== "e1" && last.from !== "e8")) return;
+  const rank = last.from[1];
+  const short = last.to === "g" + rank;
+  if (!short && last.to !== "c" + rank) return;
+  const from = ((short ? "h" : "a") + rank) as Square;
+  const to = ((short ? "f" : "d") + rank) as Square;
+  const king = board.get(last.to), rook = board.get(to);
+  if (king?.type !== "k" || king.color !== (rank === "1" ? "w" : "b") ||
+      rook?.type !== "r" || rook.color !== king.color || board.get(from) || board.get(last.from)) return;
+  return {from, to};
+}
 export type Ending = "mate"|"stalemate"|"repetition"|"material"|"fifty"|"resign"|"time"|"agreed"|"abandoned"|"record";
 export type Result = { winner:Color|null; reason:Ending };
 export const opposite = (side:Color):Color => side==="w"?"b":"w";

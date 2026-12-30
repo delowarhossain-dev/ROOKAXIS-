@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Chess, replay, verdict } from "../../lib/chess";
 import { openSync, readSync, readFileSync, closeSync } from "node:fs";
-import { chapterAt, filmClock, filmFiles, filmLink, filmOrder, films, filmStudy, linkedFilm } from "../../lib/films";
+import { chapterAt, filmClock, filmFiles, filmLink, filmOrder, films, filmStudy, linkedFilm, nextUnsolved } from "../../lib/films";
 import { filmLessons, lessonRecord, lessonStart } from "../../lib/film-lessons";
 import { gradeMove } from "../../lib/review";
 import { mergeRetries, readRetries, RETRY_LIMIT, retryKey, reviewedPositions, scheduleRetry, tryRetry } from "../../lib/retries";
@@ -56,6 +56,29 @@ test("the vanishing pawn preserves the one-turn capture right and the only mate"
   assert.ok(!board.moves().some(san => san.startsWith("exd6")));
 });
 
+test("the last exit has two checks, a single escape after Rf1+ and a unique castling mate", () => {
+  const lesson = filmLessons.find(({slug}) => slug === "castle")!;
+  const fen = lessonStart(lesson);
+  const board = new Chess(fen);
+  assert.deepEqual(board.moves().filter(san => /[+#]$/.test(san)).sort(), ["O-O#", "Rf1+"]);
+  const [trial, defence] = lesson.alternative!.san;
+  assert.equal(board.move(trial,{strict:true}).lan, "h1f1");
+  assert.deepEqual(board.moves(), [defence]);
+  assert.equal(board.move(defence,{strict:true}).lan, "f3g2");
+  assert.equal(board.isGameOver(), false);
+  board.undo(); board.undo();
+  assert.equal(board.fen(), fen);
+  assert.equal(board.move(lesson.san[0], {strict:true}).lan, "e1g1");
+  assert.deepEqual(board.get("g1"), {type:"k",color:"w"});
+  assert.deepEqual(board.get("f1"), {type:"r",color:"w"});
+  assert.deepEqual(board.attackers("f3","w"), ["f1"]);
+  assert.deepEqual(board.attackers("g2","w"), ["g1"]);
+  assert.deepEqual(board.attackers("e2","w"), ["c1"]);
+  assert.equal(board.isCheckmate(),true);
+  const noRight = new Chess(fen.replace(" K ", " - "));
+  assert.deepEqual(noRight.moves().filter(san => /[+#]$/.test(san)), ["Rf1+"]);
+});
+
 test("each film and chapter leads back to the corresponding study", () => {
   const edit = JSON.parse(readFileSync("scripts/art/cinema/beats.json", "utf8"));
   assert.deepEqual(filmOrder, filmLessons.map(lesson => lesson.slug));
@@ -90,6 +113,13 @@ test("each film and chapter leads back to the corresponding study", () => {
   }
 });
 
+test("continue skips solved boards, wraps at the end, and never points to the current one", () => {
+  assert.equal(nextUnsolved("queen", ["fourth", "square"]), "passing");
+  assert.equal(nextUnsolved(filmOrder.at(-1)!, ["queen"]), "fourth");
+  assert.equal(nextUnsolved("queen", filmOrder.slice(1)), undefined);
+  assert.equal(nextUnsolved("passing", filmOrder), undefined);
+});
+
 function fileHeader(path: string) {
   const buffer = Buffer.alloc(12);
   const fd = openSync("public" + path, "r");
@@ -105,6 +135,7 @@ test("every cut includes a movie, poster and synchronised caption tracks within 
       const files = filmFiles(id, portrait);
       assert.equal(fileHeader(files.movie).slice(4, 8), "ftyp");
       assert.equal(fileHeader(files.poster).slice(8), "WEBP");
+      assert.equal(fileHeader(files.still).slice(8), "WEBP");
     }
     const tracks = ["en", "bn"].map(lang => {
       const raw = readFileSync("public" + filmFiles(id, false).captions + "-" + lang + ".vtt", "utf8");

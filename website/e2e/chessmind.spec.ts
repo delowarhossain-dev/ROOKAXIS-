@@ -70,6 +70,23 @@ test("a film leads to real on-device Stockfish and a reversible, playable line",
   expect(errors).toEqual([]);
 });
 
+test("the castle study compares the rook check and castle in the on-device engine and plays the mate", async ({page,baseURL}) => {
+  const {play,apiCalls,errors} = await publicStudy(page,baseURL!);
+  await page.goto(play+"?mode=coach&n=7");
+  const tile = (square:string) => page.locator('[data-square="'+square+'"]');
+  await expect(tile("e1")).toHaveAccessibleName("White king e1");
+  await page.getByRole("button",{name:"Explain position"}).click();
+  const line = page.locator(".mind-lines button").first();
+  await expect(line).toContainText("O-O#",{timeout:20000});
+  await expect(page.locator(".mind-prose")).toContainText("After Rf1+, Black can play Kg2");
+  await line.click();
+  await expect(tile("g1")).toHaveAccessibleName("White king g1");
+  await expect(tile("f1")).toHaveAccessibleName("White rook f1");
+  await expect(page.locator(".mind-steps")).toContainText("Checkmate.");
+  expect(apiCalls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the en passant film preserves the one-turn capture through training, analysis and ChessMind", async ({page,baseURL}) => {
   const {play,apiCalls,errors} = await publicStudy(page,baseURL!);
   const passing = filmLessons.find(lesson => lesson.slug === "passing")!;

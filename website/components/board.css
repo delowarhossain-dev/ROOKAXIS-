@@ -29,6 +29,14 @@
 .chessman { display:block; filter:drop-shadow(0 1px 1.2px #0a0c0740); pointer-events:none; }
 .source .stone,.in-3d .stone { opacity:0; }
 .arrives { animation:place-piece .24s var(--ease); }
+.castle-king { animation-duration:.3s; }
+.castle-rook { animation:castle-rook .34s .16s ease-in-out backwards; }
+@keyframes castle-rook {
+  0% { transform:translateX(var(--sx)); z-index:5; }
+  50% { transform:translate(calc(var(--sx) * .5),-47%) scale(1.12); z-index:5; }
+  100% { transform:translate(0,0); z-index:5; }
+}
+@media(prefers-reduced-motion:reduce) { .arrives { animation:none; } }
 @keyframes place-piece { from{transform:translate(var(--sx),var(--sy));z-index:4;} to{transform:translate(0,0);z-index:4;} }
 .tile small { position:absolute; z-index:2; font:500 clamp(8px,2.05cqw,14px)/1 var(--mono); opacity:.92; pointer-events:none; }
 .tile .file { right:5%; bottom:4%; }

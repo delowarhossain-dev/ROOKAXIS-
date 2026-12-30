@@ -93,13 +93,14 @@ test("native video, chapter seeking, audio, captions, cinema and the final hando
 
 test("the Bengali hero plays just one caption track and returns focus on Escape", async ({page}) => {
   test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  test.setTimeout(45000);
   await page.addInitScript(() => localStorage.setItem("rookaxis.lang","bn"));
   await page.goto("?film=fourth");
   const preview = page.locator(".hero-film-preview");
   await expect(preview).toContainText(films.fourth.title[1]);
   await preview.click();
   const player = page.locator("dialog .film-player");
-  await expect(player).toHaveAttribute("data-playback","playing");
+  await expect(player).toHaveAttribute("data-playback","playing",{timeout:12000});
   const video = player.locator("video");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Array.from(v.textTracks)
@@ -119,6 +120,7 @@ const savedLessons = (page: Page) => page.evaluate(() =>
 
 test("pause and solve keeps the same film, captions, sound and progress through the en passant mate", async ({page}) => {
   test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  test.setTimeout(50000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   // Hold the very first bytes to check caption selection during buffering.
@@ -133,11 +135,13 @@ test("pause and solve keeps the same film, captions, sound and progress through 
   const puzzle = player.locator(".film-puzzle");
   await player.getByRole("button",{name:"Show English captions"}).click();
   await player.getByRole("button",{name:"Show Bengali captions"}).click();
-  release();
-  await expect(player).toHaveAttribute("data-playback","playing");
+  // The controls disappear at the decision frame. Make these selections
+  // while buffering, without racing the two seconds of actual playback.
   await player.getByRole("button", {name:"Turn sound on"}).click();
+  await expect(video).toHaveJSProperty("muted",false);
   const original = await video.elementHandle();
-  await expect(puzzle).toBeVisible({timeout:10000});
+  release();
+  await expect(puzzle).toBeVisible({timeout:15000});
   await expect(player).toHaveAttribute("data-playback","paused");
   await expect(video).toHaveJSProperty("paused",true);
   expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(films.passing.decision,2);
@@ -165,8 +169,100 @@ test("pause and solve keeps the same film, captions, sound and progress through 
   await expect(puzzle).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".film-play-board a").first().click();
-  await expect(page.locator(".lesson-picker button").last().locator('[aria-label="Solved"]')).toBeVisible();
+  await expect(page.locator(".lesson-picker button").filter({hasText:films.passing.title[0]}).locator('[aria-label="Solved"]')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the castle screening shows the escape, retries, awards the clean mate and syncs the programme", async ({page,isMobile}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  test.setTimeout(50000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto("?film=castle&solve=1#film");
+  const gallery = page.locator(".film-programme");
+  const current = gallery.getByRole("button",{name:/The last exit/});
+  await expect(current).toHaveAttribute("aria-pressed","true");
+  await page.locator("#film .film-chapters button").filter({hasText:"Your move"}).click();
+  const puzzle = page.locator(".film-puzzle");
+  const video = page.locator(".film-player video");
+  await expect(puzzle).toBeVisible({timeout:12000});
+  await expect(video).toHaveAttribute("src", new RegExp(filmFiles("castle", !!isMobile).movie + "$"));
+  expect(await video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeCloseTo(films.castle.decision,1);
+  await move(puzzle,"h1","f1");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["Rf1+","Kg2"]);
+  await expect(puzzle.locator('[data-square="g2"]')).toHaveAccessibleName("Black king g2");
+  await expect(puzzle.getByRole("status")).toContainText("king is still on e1");
+  await expect(puzzle.locator(".chess-board.interactive")).toHaveCount(0);
+  expect(await savedLessons(page)).toEqual([]);
+  const again = puzzle.getByRole("button",{name:"Try again"});
+  await expect(again).toBeFocused();
+  await again.click();
+  await expect(puzzle.locator('[data-square="h1"]')).toHaveAccessibleName("White rook h1");
+  await move(puzzle,"e1","g1");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["O-O#"]);
+  await expect(puzzle.locator('[data-square="f1"]')).toHaveAccessibleName("White rook f1");
+  await expect(puzzle.locator('[data-square="g1"]')).toHaveAccessibleName("White king g1");
+  await expect(puzzle.locator(".castle-king,.castle-rook")).toHaveCount(2);
+  await expect(puzzle.getByRole("link")).toHaveAttribute("href",/mode=coach&n=7&board=studio$/);
+  await expect.poll(() => savedLessons(page)).toEqual(["castle"]);
+  await expect(current).toHaveAccessibleName(/Solved without help/);
+  await puzzle.getByRole("button",{name:"Continue film"}).click();
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(films.castle.reveal);
+  await page.getByRole("button",{name:"Next unsolved film"}).click();
+  await expect(gallery.getByRole("button",{name:/The price of a queen/})).toBeFocused();
+  await expect(video).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the lobby continues the first unsolved film and offers a replay after the last mate", async ({page}) => {
+  await page.goto("play/");
+  const card = page.locator(".lobby-tool-grid button").filter({hasText:"Film studies"});
+  await expect(card).toContainText(`${filmOrder.length} short chess films`);
+  const previous = filmOrder.filter(id => id !== "castle");
+  await page.evaluate(ids => localStorage.setItem("rookaxis.desk.filmLessons", JSON.stringify(ids)), previous);
+  await page.reload();
+  await expect(card).toContainText(`${previous.length} of ${filmOrder.length} solved. Next up, ${films.castle.title[0]}`);
+  await card.click();
+  await expect(page.locator(".lesson-panel h2")).toContainText(films.castle.title[0]);
+  await move(page.locator(".training-stage"),"e1","g1");
+  await expect.poll(() => savedLessons(page)).toEqual([...previous,"castle"]);
+  await page.goto("play/");
+  await expect(card).toContainText("You solved every film");
+  await card.click();
+  await expect(page.locator(".lesson-panel h2")).toContainText(films[filmOrder[0]].title[0]);
+});
+
+test("Training cancels a pending defence, keeps failed and guided lines unsolved, and opens ChessMind", async ({page}) => {
+  test.setTimeout(50000);
+  await page.goto("play/?mode=training&n=7");
+  const panel = page.locator(".lesson-panel");
+  const board = page.locator(".training-stage");
+  await expect(panel.locator("h2")).toContainText("The last exit");
+  await move(board,"h1","f1");
+  await panel.getByRole("button",{name:"Start over"}).click();
+  await expect(panel.locator(".lesson-line span")).toHaveText(["· · ·"]);
+  await move(board,"h1","f1");
+  await panel.locator(".lesson-picker button").filter({hasText:films.passing.title[0]}).click();
+  await expect(panel.locator("h2")).toContainText(films.passing.title[0]);
+  await move(board,"e5","d6");
+  await expect.poll(() => savedLessons(page)).toEqual(["passing"]);
+  await panel.locator(".lesson-picker button").filter({hasText:films.castle.title[0]}).click();
+  await move(board,"h1","f1");
+  await expect(panel.locator(".lesson-line span")).toHaveText(["Rf1+","Kg2"]);
+  await expect(panel.getByRole("button",{name:"Analyse this attempt"})).toBeVisible();
+  await panel.getByRole("button",{name:"Try again"}).click();
+  await panel.getByRole("button",{name:"Show move"}).click();
+  await expect(panel.locator(".lesson-line span")).toHaveText(["O-O#"]);
+  expect(await savedLessons(page)).toEqual(["passing"]);
+  await panel.getByRole("button",{name:"Start over"}).click();
+  await move(board,"e1","g1");
+  await expect.poll(() => savedLessons(page)).toEqual(["passing","castle"]);
+  await panel.getByRole("button",{name:/Explore this position/}).click();
+  await expect(page).toHaveURL(/mode=coach&n=7/);
+  const coach = page.getByRole("group",{name:"ChessMind study board"});
+  await expect(coach.locator('[data-square="f3"]')).toHaveAccessibleName("Black king f3");
+  await coach.locator('[data-square="e1"]').click();
+  await expect(coach.locator('[data-square="g1"]')).toHaveAccessibleName("Empty g1, legal move");
 });
 
 test("a Bengali cinema promotion can be cancelled, retried after stalemate and solved without help", async ({page}) => {

@@ -3,22 +3,9 @@ import { asGame, clocks, localResult, type RecordGame, type Match, type Clock } 
 import type { ReviewUpdate } from "./review";
 import { captureReview, restoreReview, validReview, type LibraryGame } from "./saved-review";
 import { openings, puzzles } from "./study";
+import { readStore, writeStore } from "./device-store";
+export { readStore, writeStore } from "./device-store";
 
-const prefix="rookaxis.desk.";
-export function readStore<T>(key:string,otherwise:T):T{
-  try {
-    const json=localStorage.getItem(prefix+key);
-    if(json!==null)return JSON.parse(json) as T;
-  }catch{}
-  return otherwise;
-}
-export function writeStore(key:string,value:unknown):boolean{
-  try{
-    if(value===null)localStorage.removeItem(prefix+key);
-    else localStorage.setItem(prefix+key,JSON.stringify(value));
-    return true;
-  }catch{return false;}
-}
 const endings=new Set(["mate","stalemate","repetition","material","fifty","resign","time","agreed","abandoned","record"]);
 function validResult(value:unknown):value is Result|null{
   if(value===null)return true;

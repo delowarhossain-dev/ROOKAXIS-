@@ -5,7 +5,7 @@ import type { Turn } from "./chess";
 import { atelier, roles, scales } from "./studio-set";
 
 export type Projection=Record<string,{left:string;top:string;width:string;height:string;clipPath:string}>;
-export type SceneState={fen:string;flip:boolean;hold:Square|null;last?:Turn;hint?:Turn;selected:Square|null;legal:Square[];check:Square|null;focus:Square|null;theme:"sage"|"sand"|"slate"|"ink";coordinates:boolean};
+export type SceneState={fen:string;flip:boolean;hold:Square|null;last?:Turn;castle?:Turn;hint?:Turn;selected:Square|null;legal:Square[];check:Square|null;focus:Square|null;theme:"sage"|"sand"|"slate"|"ink";coordinates:boolean};
 
 /** Original film models, physical board, and a shared camera for screen-space
  * accessible hit polygons and precise ray/plane drag targeting. No idle loop. */
@@ -59,10 +59,10 @@ export async function makeTable(canvas:HTMLCanvasElement,onProjection:(p:Project
   }
   function update(state:SceneState,animated:boolean){
     const prior=lastFrame;lastFrame=state;
-    const {fen,flip,hold,last}=state,order=flip?[...SQUARES].reverse():SQUARES,game=new Chess(fen,{skipValidation:true});
-    const moving=animated&&last&&prior&&prior.fen!==fen&&prior.flip===flip&&new Chess(prior.fen,{skipValidation:true}).get(last.from);
+    const {fen,flip,hold,last,castle}=state,order=flip?[...SQUARES].reverse():SQUARES,game=new Chess(fen,{skipValidation:true});
+    const before=animated&&last&&prior&&prior.fen!==fen&&prior.flip===flip?new Chess(prior.fen,{skipValidation:true}):null;
     set.theme(state.theme);
-    let flight:((p:number)=>void)|undefined;
+    const flights:((p:number)=>void)[]=[];
     if(!prior||prior.fen!==fen||prior.flip!==flip||prior.hold!==hold){
       cancelAnimationFrame(animation);
       men.clear();game.board().flat().forEach(piece=>{
@@ -72,7 +72,20 @@ export async function makeTable(canvas:HTMLCanvasElement,onProjection:(p:Project
         model.traverse(node=>{if(node instanceof T.Mesh){node.material=set.finish((node.material as T.Material).name,color==="w");node.userData.piece=true;}});
         const contact=set.contact(scales[type]);
         group.add(model,contact);group.position.set(i%8-3.5,0,Math.floor(i/8)-3.5);men.add(group);
-        if(moving&&square===last?.to){const source=order.indexOf(last.from),begin=new T.Vector3(source%8-3.5,0,Math.floor(source/8)-3.5),end=group.position.clone();flight=p=>{group.position.lerpVectors(begin,end,p);const lift=Math.sin(p*Math.PI);model.position.y=lift*(type==="n"?.62:.19);model.rotation.z=lift*(end.x-begin.x)*.022;contact.scale.setScalar(scales[type]*(3.43+lift));};}
+        const path=square===last?.to?last:square===castle?.to?castle:null;
+        if(path&&before?.get(path.from)?.color===color){
+          const source=order.indexOf(path.from);
+          const begin=new T.Vector3(source%8-3.5,0,Math.floor(source/8)-3.5),end=group.position.clone();
+          const vault=path===castle;
+          flights.push(progress=>{
+            const phase=vault?Math.max(0,(progress-.32)/.68):castle?Math.min(1,progress/.6):progress;
+            const p=phase*phase*(3-2*phase),lift=Math.sin(p*Math.PI);
+            group.position.lerpVectors(begin,end,p);
+            model.position.y=lift*(vault?1.72:type==="n"?.62:.19);
+            model.rotation.z=lift*(end.x-begin.x)*.022;
+            contact.scale.setScalar(scales[type]*(3.43+lift));
+          });
+        }
       });
     }
     marks.clear();
@@ -80,8 +93,16 @@ export async function makeTable(canvas:HTMLCanvasElement,onProjection:(p:Project
     mark(last?.from,"previous");mark(last?.to,"previous");mark(state.hint?.from,"hint",ringGeo);mark(state.hint?.to,"hint",ringGeo);mark(state.selected,"chosen");mark(state.check,"check");state.legal.forEach(sq=>mark(sq,"legal",game.get(sq)?ringGeo:dotGeo));mark(state.focus,"focus",ringGeo);
     if(!prior||prior.flip!==flip||prior.coordinates!==state.coordinates){letters.clear();if(state.coordinates)for(let i=0;i<8;i++)for(const edge of [0,1]){const char=edge?order[i*8][1]:order[56+i][0],mesh=new T.Mesh(letterGeo,alphabet[char]);mesh.rotation.x=-Math.PI/2;mesh.position.set(edge?-4.16:i-3.5,.016,edge?i-3.5:4.16);letters.add(mesh);}}
     if(!prior||prior.flip!==flip)project();
-    if(!flight){render();return;}const began=performance.now();
-    const step=(now:number)=>{if(disposed)return;const p=Math.min(1,(now-began)/360);flight!(p*p*(3-2*p));render();if(p<1)animation=requestAnimationFrame(step);};animation=requestAnimationFrame(step);
+    if(!flights.length){render();return;}
+    const began=performance.now();
+    const step=(now:number)=>{
+      if(disposed)return;
+      const p=Math.min(1,Math.max(0,(now-began)/(castle?500:360)));
+      for(const flight of flights)flight(p);
+      render();
+      if(p<1)animation=requestAnimationFrame(step);
+    };
+    step(began);
   }
   function resize(){if(disposed)return;const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();project();render();}
   const observer=new ResizeObserver(resize);observer.observe(canvas);resize();document.addEventListener("visibilitychange",render);

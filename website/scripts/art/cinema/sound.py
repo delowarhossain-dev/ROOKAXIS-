@@ -198,7 +198,93 @@ def passing(beats):
     room.write(DEST/'passing.wav')
 
 
+def castle(beats):
+    room = Room(beats['duration'],35107)
+    rook, escape = beats['trialContacts']
+    king, castle_rook = beats['kingContact'], beats['contacts'][0]
+
+    # Original bowed-glass bed. Independent, slowly beating modes leave the
+    # centre free for the dry chess set. Leave real air around the question.
+    def glass(at, duration, hz, pan, level, attack=.45):
+        t = clock(duration)
+        env = np.minimum(1, t/attack)**2 * np.minimum(1, (duration-t)/1.38)**2
+        env *= .74+.26*np.sin(1.93*t+.32*hz)
+        x = TAU*hz*t + .022*np.sin(TAU*3.3*t)
+        vibration = np.sin(x) + .43*np.sin(x*1.003+.27)
+        vibration += .27*np.sin(x*2.017) + .114*np.sin(x*3.17+.27)
+        vibration += .09*room.noise(t,hz*.75,hz*2.5)
+        room.lay(at,level*vibration*env,pan)
+
+    for cue in [(0,7.74,73.42,-.19,.021),(.54,4.51,220.44,.52,.009),
+                (2.64,5.82,163.93,-.62,.012),(6.72,4.13,98.0,.27,.019),
+                (9.38,5.33,77.78,-.32,.019),(11.79,4.23,233.07,.48,.009),
+                (15.24,3.73,103.83,.07,.016),(22.48,5.83,73.42,.2,.026),
+                (23.98,5.35,174.61,-.49,.012),(25.97,5.29,293.66,.54,.009),
+                (28.56,6.22,116.54,-.08,.018),(31.66,5.35,87.31,.22,.014),
+                (35.82,6.42,130.81,-.44,.011),(39.61,5.92,98,.11,.021),
+                (41.33,4.75,146.83,.61,.011),(44.71,5.18,73.42,.02,.027),
+                (45.89,4.1,220,-.39,.011),(46.96,2.98,329.63,.52,.008)]:
+        glass(*cue)
+    room.air(1.59,3.32,.071,-.74,True)
+    room.impact(.37,.118)
+    for j in range(38):
+        # The same optical section marks speed up as they cross the stem.
+        q=j/38
+        room.key(.28+2.94*(.31*q+.69*q*q),.6-.97*q,.015+.045*np.sin(np.pi*q))
+    room.felt(3.82,1.58,.34,.017)
+    room.air(4.28,.91,.078,-.43)
+    room.wood(4.38,1.24,.06,.65)
+    room.air(6.21,2.19,.049,.68,True)
+    for at,weight,pan,level in [(rook,.76,-.19,.96),(escape,1.23,.46,.86),
+                               (king,1.42,.46,1.06),(castle_rook,.94,-.19,1.14)]:
+        room.wood(at-.051-.99,weight*.81,-pan,.18)
+        room.felt(at,.7,pan,.023)
+        room.wood(at,weight,pan,level)
+    room.air(8.34,.97,.081,-.57)
+    room.air(10.81,.77,.052,.21)
+    room.key(11.12,.21,.19)
+    room.key(12.61,.53,.18)
+    room.air(13.74,.74,.042,.5)
+    room.impact(escape,.105)
+    # A spring and a pair of backwards impacts accompany the visual rewind.
+    for at,pan,weight in [(17.31,-.27,1.23),(18.29,.58,.76)]:
+        reverse = Room(1,round(at*100))
+        reverse.wood(.06,weight,pan,.47)
+        start = round((at-.94)*RATE)
+        room.mix[start:start+RATE] += reverse.mix[::-1]
+    for j in range(21):
+        room.key(16.28+2.06*(j/21)**.83,.54-j*.047,.101-j*.0027)
+    room.air(17.49,2.38,.075,-.84,True)
+    for at in beats['paper']:
+        room.air(at,.61,.103,.75)
+        room.impact(at,.078)
+        room.key(at-.072,-.69,.147)
+        room.key(at+.071,.69,.122)
+    for i in range(4):
+        room.key(19.26+i,.11*(-1)**i,.187 if i%2 else .139)
+    room.air(23.26,1.42,.071,.69,True)
+    room.air(25.34,1.27,.107,-.76)
+    room.impact(castle_rook,.172)
+    room.air(27.81,.84,.063,.17)
+    room.key(28.11,.17,.17)
+    room.air(28.89,.94,.048,.56)
+    room.wood(29.39,1.19,.28,.48)
+    room.air(31.91,1.27,.077,.52)
+    for j,at in enumerate([32.51,33.14,33.47,33.71,34.0,36.21,36.55,36.89,37.23,40.37,40.76,41.79]):
+        room.key(at,.51*np.sin(j*1.21),.131)
+    room.air(39.82,.83,.069,-.6)
+    room.felt(42.47,.67,.58,.024)
+    room.wood(42.57,.88,.24,.446)
+    room.air(46.56,1.44,.079,.32,True)
+    room.wood(47.04,1.25,-.12,.88)
+    room.impact(47.04,.14)
+    room.key(47.25,.11,.129)
+    room.write(DEST/'castle.wav')
+
+
 def score(slug, beats):
+    if slug=='castle':
+        return castle(beats)
     if slug=='passing':
         return passing(beats)
     short = slug=='fourth'

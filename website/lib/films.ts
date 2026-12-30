@@ -1,5 +1,5 @@
 // Lightweight programme for the home page. Keep the chess engine in the playground.
-export const filmOrder = ["queen", "fourth", "square", "passing"] as const;
+export const filmOrder = ["queen", "fourth", "square", "passing", "castle"] as const;
 export type FilmId = typeof filmOrder[number];
 type Copy = [string, string];
 export type Chapter = { at: number; label: Copy; action?: { route: string; label: Copy } };
@@ -68,6 +68,22 @@ export const films: Record<FilmId, Film> = {
       { at: 32.6, label: ["No escape", "পথ বন্ধ"], action: { route: "coach&n=6&board=studio", label: ["Ask ChessMind", "চেসমাইন্ডকে জিজ্ঞেস করুন"] } },
       { at: 41.2, label: ["Play the study", "নিজে খেলুন"] }
     ]
+  },
+  castle: {
+    title: ["The last exit", "শেষ পথ"],
+    summary: ["Your rook can check on f1 in two ways. Only one closes the king’s last exit. Which one?", "দুইভাবে নৌকাকে f1-এ এনে চেক দিতে পারেন। কোন চালে রাজার শেষ পথটাও বন্ধ হবে?"],
+    seconds: 50, lesson: 7, decision: 20.8, reveal: 23,
+    chapters: [
+      { at: 0, label: ["The last exit", "শেষ পথ"] },
+      { at: 8.4, label: ["The first check", "প্রথম চেক"] },
+      { at: 12.3, label: ["An escape", "পালানোর পথ"] },
+      { at: 18.7, label: ["Your move", "আপনার চাল"] },
+      { at: 23, label: ["Two pieces", "দুই ঘুঁটি"] },
+      { at: 27.2, label: ["Closing the net", "মাতের ফাঁদ"] },
+      { at: 35.8, label: ["The rule", "নিয়ম"] },
+      { at: 39.9, label: ["Compare", "তুলনা"], action: { route: "coach&n=7&board=studio", label: ["Ask ChessMind", "চেসমাইন্ডকে জিজ্ঞেস করুন"] } },
+      { at: 45.8, label: ["Play the study", "নিজে খেলুন"] }
+    ]
   }
 };
 
@@ -75,10 +91,17 @@ export function filmFiles(id: FilmId, portrait: boolean) {
   const cut = portrait ? "-portrait" : "";
   const original = id === "square";
   return {
+    still: "/studio/" + id + "-still.webp",
     movie: "/studio/" + (original ? "rookaxis" : id) + cut + ".mp4",
     poster: "/studio/" + (original ? "film" + (portrait ? "-portrait" : "-landscape") : id + cut) + ".webp",
     captions: "/studio/" + (original ? "film" : id)
   };
+}
+
+/** Continue in programme order, skipping previously solved positions. */
+export function nextUnsolved(current: FilmId, solved: readonly FilmId[]) {
+  const start = filmOrder.indexOf(current) + 1;
+  return [...filmOrder.slice(start), ...filmOrder.slice(0, start - 1)].find(id => !solved.includes(id));
 }
 
 export function filmClock(seconds: number) {

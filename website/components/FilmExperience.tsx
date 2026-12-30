@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowUpRight, Captions, Maximize2, Pause, Play, Puzzle, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Captions, Check, Maximize2, Pause, Play, Puzzle, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { PLAY, withBasePath } from "@/lib/config";
-import { chapterAt, filmClock, filmFiles, filmOrder, films, filmStudy, linkedFilm, type FilmId } from "@/lib/films";
+import { chapterAt, filmClock, filmFiles, filmOrder, films, filmStudy, linkedFilm, nextUnsolved, type FilmId } from "@/lib/films";
 import { Modal } from "./Common";
 import { usePreferences } from "./Preferences";
+import { useFilmProgress } from "./useFilmProgress";
 
 type Launch = {
   id: number;
@@ -387,6 +388,9 @@ function FilmPlayer({ launch }: { launch: Launch }) {
 export default function FilmPanel() {
   const { t } = usePreferences();
   const { selected, selectFilm, openFilm, inlineLaunch } = useFilm();
+  const solved = useFilmProgress();
+  const next = nextUnsolved(selected, solved);
+  const shelf = useRef<HTMLDivElement>(null);
   const film = films[selected];
   const number = filmOrder.indexOf(selected) + 1;
   const total = filmOrder.reduce((sum, id) => sum + films[id].seconds, 0);
@@ -407,11 +411,24 @@ export default function FilmPanel() {
         <h2 id="film-heading">{t("Watch.", "দেখুন।")} <em className="em">{t("Then play.", "এবার খেলুন।")}</em></h2>
         <p>{t("Choose a film and take over at the critical move. Each study opens on the same 3D board.", "একটি ভিডিও বাছুন। গল্পের সবচেয়ে গুরুত্বপূর্ণ চালটি এবার নিজেই দিন একই ৩ডি বোর্ডে।")}</p>
       </div>
-      <div className="film-programme" role="group" aria-label={t("Choose a film", "ভিডিও বাছুন")}>
+      <div ref={shelf} className="film-programme" role="group" aria-label={t("Choose a film", "ভিডিও বাছুন")}>
         {filmOrder.map((id, index) => <button key={id} type="button" aria-pressed={selected === id} onClick={() => selectFilm(id)}>
-          <span className="mono">0{index + 1}</span><strong>{t(...films[id].title)}</strong><span className="mono">{filmClock(films[id].seconds)}</span>
+          <img src={withBasePath(filmFiles(id,false).still)} alt="" width="360" height="255" loading="lazy"/>
+          <span className="mono film-no">{String(index + 1).padStart(2,"0")}</span>
+          <strong>{t(...films[id].title)}</strong>
+          <span className="mono film-length">{filmClock(films[id].seconds)}</span>
+          {solved.includes(id) && <span className="film-check" role="img" aria-label={t("Solved without help","সাহায্য ছাড়াই সমাধান")}><Check size={15}/></span>}
         </button>)}
       </div>
+      {solved.length > 0 && <div className="film-progress">
+        <span><Check size={15}/>{t(solved.length + " of " + filmOrder.length + " solved without help",filmOrder.length.toLocaleString("bn-BD") + "টির মধ্যে " + solved.length.toLocaleString("bn-BD") + "টির সমাধান সাহায্য ছাড়া")}</span>
+        {next && <button type="button" onClick={() => {
+          selectFilm(next);
+          const target = shelf.current?.querySelectorAll("button")[filmOrder.indexOf(next)];
+          target?.focus({preventScroll:true});
+          target?.scrollIntoView({block:"nearest",behavior:"instant"});
+        }}>{t("Next unsolved film", "পরের অসমাধিত পাঠ")}<ArrowRight size={15}/></button>}
+      </div>}
       {inlineLaunch ? <FilmPlayer key={inlineLaunch.id} launch={inlineLaunch}/> : <>
         <StudySwitch/>
         <button type="button" key={selected} className={"film-cover film-" + selected} onClick={() => watch()}

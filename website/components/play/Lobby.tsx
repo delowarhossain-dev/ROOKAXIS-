@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, ChartNoAxesCombined, Crosshair, Flame, Gamepad2, Globe, Layers3, NotebookPen, Puzzle, Trophy, Zap } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { dailyIndex, puzzles } from "@/lib/study";
+import { filmOrder, films } from "@/lib/films";
+import { useFilmProgress } from "../useFilmProgress";
 import { CalendarClock, Clapperboard } from "lucide-react";
 import { readRetries } from "@/lib/retries";
 import { progress, readArchive, streak, type Progress } from "@/lib/storage";
@@ -15,6 +17,10 @@ import "./platform.css";
 export default function Lobby(){
   const {t}=usePreferences(),{navigate,style,look}=useDesk();
   const reduced=useReducedMotion();
+  const solved=useFilmProgress();
+  const nextStudy=filmOrder.find(id=>!solved.includes(id));
+  const totalFilms=filmOrder.length;
+  const bnNumber=(n:number)=>n.toLocaleString("bn-BD");
   const [stats,set]=useState<Progress>({puzzles:[],perfect:[],openings:[],days:[]}),[games,setGames]=useState<RecordGame[]>([]),[daily,today]=useState(1);
   const [due,setDue]=useState(0);
   useEffect(()=>{
@@ -33,7 +39,11 @@ export default function Lobby(){
     {mode:"variants",number:"03",title:["Bend the rules.","বদলে যাক নিয়ম।"],text:["Chess960, Crazyhouse, Atomic and five more ways to play.","Chess960, Crazyhouse, Atomic ও আরও পাঁচ রকম খেলা।"],icon:Layers3}
   ];
   const tools:{mode:Mode;n?:number;title:[string,string];text:[string,string];icon:typeof Puzzle}[]=[
-    {mode:"training",n:3,title:["Film studies","ভিডিওর পাঠ"],text:["Take over the board in three short chess stories.","তিনটি দাবার গল্পের শেষ চালগুলো নিজেই খেলুন।"],icon:Clapperboard},
+    {mode:"training",n:films[nextStudy??filmOrder[0]].lesson,title:["Film studies","ভিডিওর পাঠ"],text:!solved.length
+      ? [`Take over the board in ${totalFilms} short chess films.`,`${bnNumber(totalFilms)}টি দাবার গল্পের শেষ চালগুলো নিজেই খেলুন।`]
+      : nextStudy
+      ? [`${solved.length} of ${totalFilms} solved. Next up, ${films[nextStudy].title[0]}.`,`${bnNumber(totalFilms)}টির মধ্যে ${bnNumber(solved.length)}টির সমাধান করেছেন। পরের পাঠ ‘${films[nextStudy].title[1]}’।`]
+      : ["You solved every film. Play the series again.","সব ভিডিওর সমাধান করেছেন। আবার শুরু করুন।"],icon:Clapperboard},
     {mode:"training",n:2,title:["My mistakes","নিজের ভুল"],text:due?[`${due} due now. Find a better move in your own games.`,`এখন ${due}টি অবস্থানে নিজের খেলার আরও ভালো চাল খুঁজুন।`]:["Save positions from a game review and practise them again.","গেম রিভিউ থেকে অবস্থান সেভ করে আবার অনুশীলন করুন।"],icon:CalendarClock},
     {mode:"coach",title:["Think with ChessMind","ChessMind-এর সঙ্গে ভাবুন"],text:["Private study, verified explanations and our own experimental move model.","ব্যক্তিগত স্টাডি, যাচাই করা ব্যাখ্যা আর আমাদের পরীক্ষামূলক চালের model।"],icon:BrainCircuit},
     {mode:"puzzles",title:["Daily tactics","প্রতিদিনের ট্যাকটিক্স"],text:["Find the forcing idea. Learn why it works.","জোরালো চাল খুঁজুন। কাজ করার কারণ শিখুন।"],icon:Puzzle},
