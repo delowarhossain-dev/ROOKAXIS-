@@ -1,24 +1,181 @@
-# ROOKAXIS — Official Launch & Extension Download Website
+# Rookaxis website and chess playground
 
-Built with **Next.js (App Router, Static Export)**, **TypeScript**, **GSAP + ScrollTrigger**, **Lenis**, **Motion (`motion/react`)**, **Raw WebGL GLSL Topographic Shader**, and a **Procedural 3D Halftone Faceted Chess Knight**.
+A standalone Next.js static website for discovering and downloading the Rookaxis browser extension, with an interactive chess playground. All source, assets and build output belong to this `website` directory. The website does not need access to the extension's source files.
 
-## Quick Commands
+GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [next film brief](docs/film-production-brief.md) records the expanded narrative and board-quality requirements; further rendering is deferred.
 
-```bash
-cd website
-npm install
+## Run locally
 
-# Start local development server (http://localhost:3000)
+Use Node.js 22.16 or newer (with the built-in [`node:sqlite` module](https://nodejs.org/api/sqlite.html)) and run these commands **inside `website`**:
+
+```sh
+npm ci
 npm run dev
-
-# Package root ROOKAXIS MV3 extension into public/downloads/rookaxis-extension.zip & build static site into out/
-npm run build
-
-# Preview production static export locally on http://localhost:4173
-npm run start
 ```
 
-## Extension Packaging Rules
+Open <http://localhost:3000/> or <http://localhost:3000/play/>. Development starts an additional local service for guest game rooms and ChessMind study requests.
 
-- `npm run package:ext` (automatically run before `npm run build`) bundles the unpacked ROOKAXIS Chrome Manifest V3 extension into `public/downloads/rookaxis-extension.zip` along with SHA-256 metadata in `public/downloads/package-meta.json`.
-- Store marketing assets in `../docs/chrome-web-store/` and `../rookaxis-chrome-webstore-kit/` are strictly excluded from the runtime extension `.zip`.
+The development server also accepts <http://127.0.0.1:3000/> for local previews, including Hot Reload.
+
+### Browser extension hydration warnings
+
+If React's hydration diff lists `bis_skin_checked`, `bis_register` or `__processed_…` attributes, a browser extension has modified the page before React loaded. An accompanying error from `chrome-extension://…/executors/200.js` belongs to that extension. These attributes and scripts are not emitted by this website.
+
+Verify in a Guest browser window without extensions. For the affected profile, use the extension ID in the error to identify it in `chrome://extensions/` or `edge://extensions/` with Developer mode enabled, then restrict that extension's site access for the local preview and reload. This does not require changing the Rookaxis extension or the website's hydration checks.
+
+```sh
+npm test
+npm run typecheck
+npm run build
+npm start
+```
+
+The production build creates `out/`. The included preview serves it at <http://127.0.0.1:4173/> and runs guest rooms on the same server. Build before starting the preview. `npm test` covers chess rules, import/export, clocks, saved data, move classification and real WebSocket room clients.
+
+Neither `dev` nor `build` packages, reads or changes the extension. The legacy `package:ext` command is unrelated to this website workflow and should not be run for website development.
+
+## Account platform and current neural research
+
+The Docker platform adds recoverable accounts, verification/reset email, casual and verified rated human matchmaking, invitations, authoritative Rust games, durable game events, Glicko-2 ratings, account archives, blocking, reports and operator review. Start it from `website/` with `npm run platform:setup` followed by `npm run platform:up`.
+
+Open <http://localhost:8080/play/?mode=online>. Local verification and reset emails appear at <http://localhost:8025>. Docker Desktop needs a working Linux engine; the first build downloads substantial dependencies. See [the platform runbook](docs/platform-runbook.md) for architecture, backup/restore, validation and public-launch requirements. The `dev` and `start` commands below retain the separate lightweight guest companion; the Docker gateway is the account platform entry point.
+
+An original **751,121-parameter residual policy/mistake network** was trained on a bounded Lichess CC0 corpus. The recorded run used 2,921 training and 579 held-out positions. Top-1 agreement was 10.36% versus a 9.67% frequency baseline; top-3 was 25.56% versus 19.52%. Mistake Brier was .1534 versus .1411 (lower is better), so the candidate **is not promoted**. The research tab exposes actual evaluation metadata while the worker keeps candidate inference disabled. No Elo or coaching-quality claim follows from these measurements.
+
+A separate Qwen2.5-0.5B LoRA experiment adapts an existing base model using original bilingual fact packets. It remains withheld from live answers pending generation evaluation and human review. Private artifacts stay in ignored `.data/chessmind-v2/`; static exports contain no weights or contributions. The live account study service uses verified Stockfish and curated English/Bengali lessons. See [current research notes](docs/chessmind-research.md) for implementation and limits.
+
+## Legacy companion ChessMind workflow
+
+This section describes the separate SQLite/Node preview and its original Tiny Policy. Its synthetic benchmark and guest identity are independent of the Docker account platform and residual CNN described above.
+
+Open `/play/?mode=coach` or choose **ChessMind** in the playground. The study room combines isolated server-side Stockfish analysis, original English/Bengali rule-grounded explanations, and an experimental original neural move ranker. There is no language model or external AI provider connected. The **Our model** tab shows the active model's real evaluation; **Your data** manages explicit, revocable training contributions. Study requests never become training examples automatically.
+
+Train the initial model once on the original synthetic teaching trajectories, then start the website:
+
+```sh
+npm run ai:train
+npm run ai:evaluate
+npm run dev
+```
+
+The CPU training command records weights, settings, dataset fingerprint, separate training/validation groups and evaluation in the private ignored `.data/chessmind/models/` directory. Keep this directory on the server; static exports never include weights or training contributions. A fresh checkout needs `ai:train` before a learned policy is available; Stockfish study analysis still works without it. Evaluation measures agreement with synthetic teaching moves, with no Elo or human-strength claim.
+
+For production preview, run `npm run build` and `npm start`; both rooms and ChessMind use the same origin. Plain static hosting cannot run ChessMind. The development launcher configures its companion service automatically. `NEXT_PUBLIC_CHESSMIND_URL` can override the study endpoint at build time, but a separate production origin needs a properly configured gateway, credentialed origin policy and session cookies. Prefer the included same-origin server.
+
+Opt-in game contributions are normalized into legal main lines without names, headers or comments. Operators can run `npm run ai:export` and then `npm run ai:train -- --input .data/chessmind/approved-games.json` to include currently approved sources. Use the same `CHESSMIND_DATABASE` as the serving process; its production default is `chessmind/service.sqlite` and development default is `chessmind/dev-service.sqlite`, both under `.data/`. Withdrawal redacts the source, excludes future exports, and disables any affected model at inference until retraining. Delete stale private export files after withdrawal. Guest identity expires after 30 days; these controls do not provide account synchronization.
+
+`npm run test:ai` covers input validity, legal engine lines, reproducible training, dataset separation, consent withdrawal, private jobs and the live-game assistance gate. It also runs as part of `npm test`. See [the implementation and release notes](docs/chessmind-implementation.md) for the architecture, API, operating limits and remaining platform launch work.
+
+## Included experience
+
+- English and Bengali homepage with a cinematic chess atelier: a single Three.js canvas switches between Knight, King and Rook, with reflected studio lights, a quiet chess grid, contact shadows, keyboard rotation and touch dragging. Hero copy and the download action are visible immediately.
+- The hero renders only when visible, the tab is active and the film is closed; it settles after interaction. DPR is capped at 1.5 on desktop and 1.25 on small screens. Touch devices and Data Saver users see a matching poster until they tap or deliberately drag. Reduced motion removes the light sweep and pointer parallax; missing WebGL keeps posters and piece selection usable.
+- An original 22-second chess film with a wide 1600×900 master and a separately composed 720×900 handheld version. The film section plays inline; the hero opens a cinema dialog. Both share one player, mounted only after interaction, with explicit play/pause/replay, chapter seeking, loading feedback, blocked-playback recovery, retry and a direct-file fallback. Each screening starts muted, regardless of UI sound preferences. Native controls provide sound, seeking, fullscreen and English/Bengali WebVTT captions; Escape closes the dialog and returns focus to its trigger. Playback pauses offscreen or when the document is hidden, and resumes only on request.
+- A longer editorial narrative: a perspective scene, a four-chapter sticky study of Légal’s mate, an interactive extension-to-playground workflow, and the learning principles behind the browser desk. Every illustrated position follows legal moves. Chapter buttons and scrolling update the study board; all three workflow steps change the layered browser illustration. Examples are clearly labelled as authored illustrations.
+- Scroll-triggered entrances, hero depth, perspective-grid parallax, board transitions, layered workspace motion and a reading-progress line. Content stays visible without animation. Reduced motion removes the entrances and parallax, and scroll updates use passive listeners with one scheduled animation frame.
+- A four-tab feature desk for game review, engine profiles, openings and the bilingual coach. Arrow keys, Home and End move between tabs; the opening preview has all 26 opening families and working move controls. The engine profiles are illustrative; Stockfish runs in the separate playground.
+- A playable homepage mating challenge with a three-step progress rail, hints, reset and a next-puzzle action. On phones, the board comes before its controls so the full position is visible sooner. Four explained mode links and a direct playground entrance connect the homepage to the existing chess desk.
+- A browser-specific installation guide with a clearly marked extension-manager diagram, release/checksum details and clipboard actions. Small screens offer a desktop download link to copy and a play-in-browser alternative. The bilingual navigation distinguishes the homepage puzzle from the full playground; FAQ answers include related actions and keep collapsed links out of keyboard focus.
+- Computer games with the independently installed Stockfish 19 lite single-thread WASM engine, five strength settings, local two-player games and six clock options.
+- Twelve mating puzzles and twenty-six opening drills, playable from either side, with hints, progress and practice streaks.
+- PGN/FEN imports, interactive analysis, up to five engine lines, full-game evaluation graph, move classification, per-side accuracy, key-moment navigation, variations, PGN export and a browser-local library.
+- Guest invite rooms, matching by time control, spectators, draw offers, resignation, rematches and reconnect. The server validates legal moves and owns the clocks. SQLite stores confirmed moves, clocks, seat ownership and rematch rounds before acknowledgement, so rooms survive server restarts. Reconnect keys stay in the tab's session storage; the private server database retains them for reconnect validation.
+- Online room history keeps the latest 20 completed rounds for up to seven days, with PGN download and analysis handoff. **Join → Find past rounds** retrieves games by room code even after the live room expires. Analysis stays disabled for a seated player during their live game. History is visible to anyone with its room code, just like spectators; reconnect keys are never included.
+- Studio 3D: the film's original sculpted pieces on a physical perspective board with ivory/graphite finishes, frame inlay, studio lighting, contact shadows, legal-move markers and animated moves. Tap, drag and keyboard controls share the same camera projection. Four palettes, coordinates, board flip and a keyboard-contained focus view are available. The renderer settles between interactions and falls back to a fully playable Classic 2D board when WebGL is unavailable or lost.
+- A chess lobby connects Play, Online, Variants, Puzzles, Training, Openings, Tournaments, Studies, Analysis and Library. It shows actual activity saved in this browser, the daily authored puzzle and recent games. `/play/` opens this lobby; existing mode links and the film's Studio link remain supported.
+- Nine local two-player rulesets: Standard, Chess960 (all 960 Scharnagl positions), Crazyhouse with reserves and drops, King of the Hill, Three-check, Antichess including king promotions, Atomic, Horde and Racing Kings. Each has its own legal moves and victory rules, replay, undo, FEN import, full JSON save/restore, PGN export and browser-local autosave. In this studio, castling uses king onto own rook. Variants are local; online rooms currently use standard chess.
+- Tactics sprint with 3-minute, 5-minute and untimed survival sessions, three lives, no repeated puzzles within the 12-position collection, recent scores and personal bests. Coordinate training offers 30-second sessions from either side. These are device-local training scores, not ratings.
+- Local club tournament organizer for 3–16 players: round robin or club Swiss, byes, result entry, locked earlier rounds, standings, Buchholz and Sonneborn–Berger, plus JSON import/export. Club Swiss is an independent score/color/rematch-aware organizer, not certified FIDE Dutch pairing. It does not run server-side events or award ratings.
+- Study notebooks with chapters, per-position comments, replay, independent variation chapters, custom FEN/PGN chapters, a legal-position editor, engine-analysis handoff, multi-game PGN export and JSON backup/restore. Up to 12 notebooks and 24 chapters per notebook are stored in this browser. JSON retains notebook comments; PGN imports currently import the main line and starting position.
+
+The download action points to the existing public GitHub release ZIP. Version and checksum metadata live in `public/downloads/package-meta.json`. No extension bundle is generated or copied by the website build.
+
+## Play the film board and review a game
+
+Open `/play/?board=studio` for the cinematic board, or `/play/?mode=puzzles&n=1&board=studio` for the exact film position: `Qg8+ Rxg8 Nf7#`. Studio is the default for new visitors; an existing Classic 2D preference remains respected unless the link explicitly requests Studio. Board settings switch between both experiences.
+
+After playing, choose **Review & classify moves**, then **Review game** in Analysis. Finished games also offer **Analyse game**. You can import a PGN instead. Review runs the local Stockfish engine with up to depth 15 and 650 ms per search, comparing two candidates and using a root-restricted search when the played move is outside those candidates. A progress bar, Stop action and partial results are available. Classification runs in the study workspace, including for previously completed online games.
+
+Move labels are Rookaxis study heuristics, not Chess.com's proprietary classification or accuracy system. From the mover's perspective, expected score is `(1 + tanh(cp / 500)) / 2`. Loss is the decrease in that score in percentage points:
+
+| Label | Rule |
+| --- | --- |
+| Best | Matches Stockfish's top root move at the completed search depth. |
+| Excellent / Good | Loss at most 2 / 5 percentage points. |
+| Inaccuracy / Mistake / Blunder | Loss at most 10 / 20 / above 20 points. Missing a forced mate is at least a Mistake; newly allowing forced mate from a position that was not already hopeless is a Blunder. |
+| Brilliant | A top non-pawn, non-king, non-promotion move offers at least 2 material points after the current capture and best immediate legal recapture, retains at least 45% expected score, and beats the next candidate by 5 points. Both candidate lines and the played line need depth 12 or more. |
+| Forced | Only one legal move; takes precedence over other labels and is excluded from accuracy. |
+
+Per-side move accuracy averages `100 × exp(-loss / 25)` over eligible moves. An empty eligible set displays a dash. Scores are shown from White's view. These metrics are for study; they are neither Elo ratings nor calibrated win probabilities. Deeper analysis can change labels, and the sacrifice heuristic does not replace a complete human explanation. The review panel discloses these rules in English and Bengali.
+
+## Configuration
+
+Set public variables **before `npm run build`**; Next.js embeds them in the exported application. The preview server also needs `NEXT_PUBLIC_BASE_PATH` when the build uses a prefix.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_BASE_PATH` | Optional directory prefix, such as `/ROOKAXIS-`. Leave empty for a root domain. |
+| `NEXT_PUBLIC_SITE_URL` | Absolute public URL, including a trailing slash and any base directory, for social metadata. |
+| `NEXT_PUBLIC_GITHUB_REPO` | Optional GitHub owner/repository for release links. Defaults to `delowarhossain-dev/ROOKAXIS-`. |
+| `NEXT_PUBLIC_ROOMS_URL` | Optional absolute `wss://` guest room endpoint for a separately hosted backend. Leave empty for same-origin discovery. |
+| `ROOM_ORIGINS` | Comma-separated allowed webpage origins for WebSocket connections. Same-origin requests are allowed automatically. Needed when the frontend is on another origin. |
+| `ROOMS_DATABASE` | Optional SQLite filename, relative to `website/.data/`, e.g. `preview.sqlite`. Must remain inside `.data/`; public and export directories are rejected. Defaults to `rooms.sqlite` in production and `dev-rooms.sqlite` in development. |
+| `HOST` | Production preview bind address. Defaults to `127.0.0.1`; use `0.0.0.0` behind your hosting proxy when appropriate. |
+| `PORT` | Production preview port, default `4173`. Also accepted by the development launcher. |
+
+For example, in PowerShell:
+
+```powershell
+$env:NEXT_PUBLIC_BASE_PATH = '/ROOKAXIS-'
+$env:NEXT_PUBLIC_SITE_URL = 'https://your-account.github.io/ROOKAXIS-/'
+npm run build
+npm start
+```
+
+Remove those environment variables before rebuilding for a root URL.
+
+## Static hosting and online games
+
+Upload the **contents of `out/`** to a static host. Keep `.nojekyll` when using GitHub Pages. The homepage, downloads, computer games, local games, puzzles, drills, library and analysis work without an application server. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary`, `.vtt` as `text/vtt` and `.mp4` as `video/mp4`. Byte-range support allows film seeking.
+
+Live rooms require a running Node.js WebSocket service. `npm start` provides the website and the endpoint at `[basePath]/rooms`. A reverse proxy must forward WebSocket upgrades; use HTTPS/WSS for a public site. For a separate static frontend, build with `NEXT_PUBLIC_ROOMS_URL=wss://your-backend.example/rooms` (including its base path if used) and set `ROOM_ORIGINS` on the backend to the frontend origin. Without a configured backend, static hosting displays an offline state for online rooms.
+
+The included development and production launchers use separate durable SQLite databases in the ignored `website/.data/` directory. Keep that directory on persistent local storage. WAL mode with full synchronization commits each accepted game mutation before sending confirmation; completion saves the room snapshot and archive in one transaction. If storage fails, the room service closes its connections and refuses further acknowledgements rather than pretending moves were saved. A malformed or incompatible database stops startup without silently resetting games.
+
+On restart, the server legally replays the stored moves, preserving repetition history, castling and en passant. Clocks continue during downtime. Connected seats become disconnected; a clean shutdown records the shutdown time, while crash recovery uses the last durable server heartbeat or later room mutation. Already-disconnected seats retain their original deadline. Players have 90 seconds to reconnect with their existing tab key. Expired clock and disconnect deadlines are resolved in chronological order before play can resume. Closing the tab or clearing session storage can lose a guest's reconnect key.
+
+Waiting rooms expire after 30 minutes without activity, active rooms after two hours without activity, and finished rooms after 24 hours without activity. The archive retains at most 20 completed rounds per code for seven days from each round's finish. Keep the code to retrieve that archive without rejoining a live room; download PGNs for longer retention. Database files include display names, legal move histories, results, timing and private reconnect keys. Store them privately; the static server serves only `out/`. To make a consistent backup, stop the room service cleanly before copying its database; do not copy a live SQLite file without its WAL state.
+
+A database lease permits one authoritative process per file, with a five-second heartbeat and a 15-second crash takeover interval. A second live owner is rejected and a superseded process cannot write again. Deploy one room instance per database; this is not shared multi-instance matchmaking. Development and production defaults can run simultaneously. When validating another preview, give it a distinct `ROOMS_DATABASE` and port.
+
+The standalone `npm start` room server supports casual guest play. Use the separate account platform stack described above for verified accounts, persistent ratings, authoritative matchmaking, reports and account game history. Shared online tournaments, clubs/chat and production anti-cheat operations remain future work. The local tournament organizer does not connect its results to online rooms. The library, notebooks, events, settings and training progress belong to the current browser, with no cloud synchronization. Unsaved analysis survives mode changes within the page session. Rookaxis has no official FIDE affiliation or rating service.
+
+## Framer
+
+The live source is a Next.js/React application with `motion/react` and Three.js. It has not been published to a Framer account. To embed the hosted application in a Framer page, use [the supplied Code Component](integrations/framer/Rookaxis.tsx) and [its setup guide](integrations/framer/README.md). This embeds the application; it does not convert the source into editable Framer layers.
+
+The film is generated from the original scene under `scripts/art/`; it was not generated with Higgsfield. No external reference site's code, video or music is included.
+
+## Recreate the hero and film media
+
+The checked-in media works without Python. To regenerate it, install Python with NumPy, Pillow, Playwright and `imageio-ffmpeg` (or provide an `FFMPEG` executable), plus a local Chrome installation. Run from `website/`:
+
+```sh
+python scripts/art/atelier-posters.py
+python scripts/art/film.py --proof
+python scripts/art/film.py --proof --portrait
+python scripts/art/film.py
+python scripts/art/film.py --portrait
+```
+
+The scripts use an isolated local origin, local fonts and original chess models. Proof sheets go to `output/film/contact-landscape.jpg` and `contact-portrait.jpg`. Final MP4 and WebP files go to `public/studio/`; landscape video is limited to 9 MiB, portrait to 6 MiB, and each film poster to 150 KiB. The renderer checks these budgets before accepting its output. Rebuild the website after regenerating assets.
+
+## Assets and licenses
+
+- Original chess meshes, posters, film, foley and UI effects: `public/studio/`, `scripts/art/` and `lib/audio.ts`. The film contains sound effects, with no music track.
+- Stockfish.js 19.0.2 / Stockfish 19: GPL v3. `prepare:engine` copies the independent npm package's lite single-thread JS/WASM and `Copying.txt` into `public/engine/`. License: `/engine/Copying.txt`. Corresponding source: <https://github.com/nmrugg/stockfish.js/tree/v19.0.2>. Keep the license and source attribution when distributing the engine.
+- Locally hosted fonts: Geist, Inter Tight, Instrument Serif, IBM Plex Mono and Hind Siliguri, distributed by their `@fontsource` packages under the SIL Open Font License. Their license texts remain in the installed packages.
+- Chess rules use `chess.js` (BSD-2-Clause), 3D uses Three.js (MIT), icons use Lucide (ISC), and animation uses Motion (MIT). Their respective package licenses apply.
+- Variant rules use `chessops` 0.15.0 (GPL-3.0-or-later). `prepare:rules` copies the exact library source and license to `/vendor/chessops/`. This is a GPL dependency bundled with the variant application; publishing the combined build requires compatible distribution terms and complete corresponding application source. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before distributing it.
+
+Generated builds, engine copies and visual QA artifacts are ignored by Git. Recreate the engine with `npm run prepare:engine`; normal builds do this automatically.

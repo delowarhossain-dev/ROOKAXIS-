@@ -1,143 +1,85 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { DOWNLOAD_URL, GITHUB_RELEASES_URL, withBasePath } from "@/lib/motion";
-import { Spinner, useLiveReleaseMeta } from "./Controls";
-import styles from "./Nav.module.css";
-
-const LINKS = [
-  { href: "#sandbox", idx: "01", label: "Live Sandbox" },
-  { href: "#studio-showcase", idx: "02", label: "Studio & Benchmarks" },
-  { href: "#engines", idx: "03", label: "Architecture" },
-  { href: "#hardware", idx: "04", label: "WebGPU & Hub" },
-  { href: "#passport", idx: "05", label: "Passport & Awards" },
-  { href: "#install", idx: "06", label: "Releases & Install" }
-];
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { ArrowDownToLine, ArrowUpRight, Menu, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { PLAY, withBasePath } from "@/lib/config";
+import { Wordmark } from "./Common";
+import { usePreferences } from "./Preferences";
 
 export default function Nav() {
-  const rel = useLiveReleaseMeta();
-  const [hidden, setHidden] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [dlBusy, setDlBusy] = useState(false);
-
-  useEffect(() => {
-    let lastY = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (y > 180 && y > lastY + 8 && !menuOpen) setHidden(true);
-      else if (y < lastY - 6 || y <= 120) setHidden(false);
-      lastY = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [menuOpen]);
-
-  async function quickDownload() {
-    if (dlBusy) return;
-    setDlBusy(true);
-    try {
-      const a = document.createElement("a");
-      a.href = DOWNLOAD_URL;
-      a.download = `rookaxis-chrome-mv3-v${rel.version}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    } catch {
-      document.getElementById("install")?.scrollIntoView({ behavior: "smooth" });
-    } finally {
-      setDlBusy(false);
+  const {bn,setBn,sound,toggleSound,t,cue}=usePreferences();
+  const [open,setOpen]=useState(false);
+  const [active,setActive]=useState("overview");
+  const [pastTop,setPastTop]=useState(false);
+  const path=usePathname();
+  const playing=/\/play\/?$/.test(path);
+  const toggle=useRef<HTMLButtonElement>(null);
+  const header=useRef<HTMLElement>(null);
+  const home=path==="/"?"":withBasePath("/");
+  const links=playing?[
+    ["overview",t("Overview","পরিচিতি")],
+    ["features",t("Features","ফিচার")],
+    ["playground",t("Playground","প্লেগ্রাউন্ড")],
+    ["install",t("Install","ইনস্টল")],
+    ["faq",t("FAQ","জিজ্ঞাসা")]
+  ]:[
+    ["film",t("Film","ফিল্ম")],
+    ["features",t("Features","ফিচার")],
+    ["playground",t("Try a puzzle","পাজল খেলুন")],
+    ["desk",t("Playground","প্লেগ্রাউন্ড")]
+  ];
+  useEffect(()=>{
+    const sections=Array.from(document.querySelectorAll<HTMLElement>("main section[id]"));
+    function scroll(){
+      setPastTop(window.scrollY>12);
+      const current=sections.filter(el=>el.getBoundingClientRect().top<=Math.min(240,window.innerHeight*.36)).pop();
+      setActive(playing?"playground":current?.id||"overview");
     }
-  }
-
-  return (
-    <header className={`${styles.header} ${hidden ? styles.hidden : ""}`}>
-      <div className={styles.bar}>
-        {/* Cell 1: Official ROOKAXIS Lockup */}
-        <a href="#hero" className={styles.brand} aria-label="ROOKAXIS Home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={withBasePath("/brand/knight-emblem-transparent.png")}
-            alt=""
-            width={28}
-            height={28}
-            className={styles.emblem}
-          />
-          <span className={styles.wordmark}>
-            ROOK
-            <svg className={styles.deltaA} width="13" height="12" viewBox="0 0 18 16" fill="none" aria-hidden="true">
-              <path d="M9 1L16.8 15H13.1L9 7.2L4.9 15H1.2L9 1Z" fill="#F4F6F3" />
-              <polygon points="9,10.2 12.1,15 5.9,15" fill="#B7E36A" />
-            </svg>
-            XIS<sup className={styles.reg}>®</sup>
-          </span>
-        </a>
-
-        {/* Cell 2: Live Release Tag Link */}
-        <a
-          href={GITHUB_RELEASES_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${styles.metaCell} mono tnum`}
-          title="View Automated GitHub Releases"
-        >
-          <span className={styles.liveDot} aria-hidden="true" />
-          <span>v{rel.version} · MV3</span>
-        </a>
-
-        {/* Cells 3..8: Primary Navigation */}
-        <nav className={styles.nav} aria-label="Primary sections">
-          {LINKS.map((l) => (
-            <a key={l.href} href={l.href} className={styles.navLink}>
-              <span className={styles.navIdx}>{l.idx}</span>
-              <span>{l.label}</span>
-            </a>
-          ))}
-        </nav>
-
-        {/* Mobile Menu Toggle (>=44x44px WCAG 2.2 AA target) */}
-        <button
-          type="button"
-          className={styles.menuBtn}
-          aria-expanded={menuOpen}
-          aria-controls="rx-mobile-drawer"
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <span className="mono">{menuOpen ? "Close" : "Menu"}</span>
+    scroll();
+    window.addEventListener("scroll",scroll,{passive:true});
+    return ()=>window.removeEventListener("scroll",scroll);
+  },[playing]);
+  useEffect(()=>{
+    if(!open) return;
+    function key(e:KeyboardEvent){if(e.key==="Escape"){setOpen(false);toggle.current?.focus();}}
+    function out(e:Event){if(!header.current?.contains(e.target as Node))setOpen(false);}
+    document.addEventListener("keydown",key);
+    document.addEventListener("pointerdown",out);
+    document.addEventListener("focusin",out);
+    return ()=>{
+      document.removeEventListener("keydown",key);
+      document.removeEventListener("pointerdown",out);
+      document.removeEventListener("focusin",out);
+    };
+  },[open]);
+  const close=()=>{setOpen(false);cue("switch");};
+  const menu=links.map(([id,label])=><a key={id} onClick={close} href={id==="desk"||(playing&&id==="playground")?PLAY:home+"#"+id}
+    aria-current={active===id?"location":undefined}>
+    <span>{label}</span>{(id==="desk"||(playing&&id==="playground"))&&<ArrowUpRight size={13}/>}
+  </a>);
+  return <header className={"site-header"+(!playing?" home-nav":"")+(pastTop||open||playing?" solid":"")} ref={header}>
+    <div className="wrap nav-inner">
+      <a href={home+"#overview"} className="brand" aria-label={t("Rookaxis home","রুকঅ্যাক্সিস হোম")} onClick={close}><Wordmark/></a>
+      <nav className="desktop-links" aria-label={t("Main","প্রধান")}>{menu}</nav>
+      <div className="nav-tools">
+        <button type="button" className="sound" onClick={toggleSound} aria-pressed={sound} aria-label={t("Sound effects","সাউন্ড এফেক্ট")}>
+          <i aria-hidden="true">{[6,13,19,10,15,7].map((height,i)=><b key={i} style={{height,animationDelay:-i*.16+"s"}}/>)}</i>
+          <span>{sound?t("Sound on","সাউন্ড চালু"):t("Sound off","সাউন্ড বন্ধ")}</span>
         </button>
-
-        {/* Primary CTA Cell */}
-        <button
-          type="button"
-          className={styles.ctaCell}
-          onClick={quickDownload}
-          disabled={dlBusy}
-          aria-busy={dlBusy}
-        >
-          {dlBusy ? <Spinner label="Starting download" /> : null}
-          <span>Download .zip</span>
-          <span aria-hidden="true">&darr;</span>
-        </button>
+        <button type="button" className="language" lang={bn?"en":"bn"} onClick={()=>{setBn(!bn);cue("switch");}}
+          title={t("বাংলা","English")} aria-label={t("বাংলায় দেখুন","View in English")}>{bn?"EN":"বাংলা"}</button>
+        <a className="nav-action" href={home+"#install"} onClick={close}>
+          <span>{t("Get extension","ডাউনলোড")}</span><ArrowDownToLine size={16} strokeWidth={1.9}/>
+        </a>
+        <button className="menu-toggle" type="button" ref={toggle} aria-expanded={open}
+          aria-controls={open?"mobile-nav":undefined} aria-label={open?t("Close menu","মেনু বন্ধ করুন"):t("Open menu","মেনু খুলুন")}
+          onClick={()=>{setOpen(!open);cue("switch");}}>{open?<X/>:<Menu/>}</button>
       </div>
-
-      {/* Mobile Accessible Drawer */}
-      {menuOpen ? (
-        <nav id="rx-mobile-drawer" className={styles.drawer} aria-label="Mobile navigation">
-          {LINKS.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className={styles.drawerLink}
-              onClick={() => setMenuOpen(false)}
-            >
-              <span className="mono" style={{ color: "var(--color-accent)" }}>
-                {l.idx}
-              </span>
-              <span>{l.label}</span>
-            </a>
-          ))}
-        </nav>
-      ) : null}
-    </header>
-  );
+    </div>
+    <AnimatePresence>{open&&<motion.nav className="mobile-links" id="mobile-nav" aria-label={t("Mobile","মোবাইল")}
+      initial={{height:0}} animate={{height:"auto"}} exit={{height:0}} transition={{duration:.3,ease:[.2,.8,.3,1]}}>
+      <div className="wrap">{menu}{!playing&&<><a href="#install" onClick={close}>{t("Install guide","ইনস্টল নির্দেশনা")}<ArrowUpRight size={18}/></a><a href="#faq" onClick={close}>{t("Questions & answers","প্রশ্ন ও উত্তর")}<ArrowUpRight size={18}/></a></>}</div>
+    </motion.nav>}</AnimatePresence>
+  </header>;
 }

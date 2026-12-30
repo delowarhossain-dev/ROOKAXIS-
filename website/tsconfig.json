@@ -37,6 +37,10 @@
   ],
   "exclude": [
     "node_modules",
-    "out"
+    "out",
+    "services",
+    "ai",
+    "public/vendor",
+    "integrations/framer"
   ]
 }

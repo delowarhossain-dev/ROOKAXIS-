@@ -1,0 +1,16 @@
+[project]
+name = "rookaxis-chessmind"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "python-chess>=1.999", "pydantic>=2.10,<3", "numpy>=2.0", "torch>=2.6"]
+
+[project.optional-dependencies]
+train = ["requests>=2.32", "zstandard>=0.23", "transformers>=4.51,<5", "peft>=0.15,<1", "accelerate>=1.5,<2", "safetensors>=0.5", "huggingface-hub>=0.30,<1"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

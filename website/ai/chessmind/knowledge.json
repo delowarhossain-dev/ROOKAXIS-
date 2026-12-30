@@ -1,0 +1,8 @@
+[
+  {"id":"forcing","title":"RookAxis: forcing moves","en":"Before choosing a plan, inspect checks, captures and direct threats for both sides.","bn":"পরিকল্পনা বাছার আগে দুই পক্ষের চেক, ঘুঁটি ধরা ও সরাসরি হুমকি পরীক্ষা করুন।"},
+  {"id":"plans","title":"RookAxis: planning from the position","en":"Build a plan from king safety, loose pieces and your least active piece. Verify each forcing reply on the board.","bn":"রাজার নিরাপত্তা, অরক্ষিত ঘুঁটি ও সবচেয়ে নিষ্ক্রিয় ঘুঁটি দেখে পরিকল্পনা করুন। প্রতিটি জোরালো জবাব বোর্ডে যাচাই করুন।"},
+  {"id":"development","title":"RookAxis: development","en":"Develop minor pieces and secure the king before committing to a slow pawn plan.","bn":"ধীর পনের পরিকল্পনার আগে হালকা ঘুঁটি বের করুন এবং রাজাকে নিরাপদ করুন।"},
+  {"id":"endgames","title":"RookAxis: endgames","en":"In an endgame, compare king activity and passed pawns, while checking immediate tactics first.","bn":"এন্ডগেমে রাজার সক্রিয়তা ও পাসড পন তুলনা করুন; আগে তাৎক্ষণিক কৌশল দেখুন।"},
+  {"id":"engine","title":"RookAxis: evaluating an engine line","en":"An engine score describes its search, not a guarantee. Replay the legal variation to understand the idea.","bn":"ইঞ্জিনের স্কোর তার অনুসন্ধানের ফল, নিশ্চয়তা নয়। ভাবনা বুঝতে বৈধ লাইনটি খেলুন।"},
+  {"id":"practice","title":"RookAxis: reviewing a game","en":"After the game, identify the first decision you did not understand and practice similar positions.","bn":"খেলা শেষে প্রথম যে সিদ্ধান্তটি বোঝেননি সেটি খুঁজুন এবং একই ধরনের অবস্থান অনুশীলন করুন।"}
+]

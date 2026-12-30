@@ -1,132 +1,51 @@
 "use client";
-
+import { ArrowUpRight, Plus } from "lucide-react";
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { usePreferences } from "./Preferences";
+import { Reveal } from "./Common";
+import { PLAY, RELEASE_PAGE } from "@/lib/config";
 
-const FAQS = [
-  {
-    q: "How does ROOKAXIS utilize my laptop's NVIDIA GeForce MX350 GPU?",
-    a: "In two ways: inside Chrome, content/webgpu-mcts.js requests a high-performance WebGPU adapter to run a WGSL neural scorer for <15ms Wave-1 PUCT MCTS (with instant SIMD fallback). For full native CUDA/DirectML speed (50,000+ NPS) and live nvidia-smi VRAM/load telemetry, run `node tools/local-engine-server.js` and switch the HUD to PC Hub (ws://127.0.0.1:8765)."
-  },
-  {
-    q: "Can I load custom Leela Chess Zero (.pb.gz) or extra Maia neural networks?",
-    a: "Yes. Three Maia networks (1100, 1500, 1900) and Lc0 T1-256x10 are bundled out of the box. From the Pro Studio Engine drawer, you can download Maia 1200–2200 in one click or upload any custom Lc0 .pb.gz weights file into persistent IndexedDB storage for instant hot-swapping."
-  },
-  {
-    q: "Were the Lc0 put_char spam and Extension context invalidated errors resolved?",
-    a: "Yes. ROOKAXIS includes content/runtime-guard.js for clean MV3 reload self-healing with zero orphaned content-script crashes, plus a hard multi-engine watchdog in offscreen.js that prevents Lc0 stdout buffer stalls or spinner deadlocks."
-  },
-  {
-    q: "Does ROOKAXIS send my games, FENs, or settings to any external server?",
-    a: "All engines (cm-core.wasm, Stockfish 19 WASM, Lc0 WASM, Maia weights, RL Q-tables, and Opening Passport progress) run 100% locally on your machine. Optional Cloud Intel queries public Lichess Masters/Syzygy endpoints by position FEN only when enabled, and can be toggled off anytime."
-  },
-  {
-    q: "How are Stockfish and Leela Chess Zero licensed?",
-    a: "Stockfish 19 and Leela Chess Zero (Lc0) are free software distributed under the GNU General Public License v3.0 (GPL-3.0). Full license notices ship inside engine/lc0/LICENSE."
-  },
-  {
-    q: "How do automated GitHub Releases and GitHub Pages updates work?",
-    a: "Pushing to main runs .github/workflows/ci.yml (24 automated C/WASM, DOM runtime, and 48-ply GM suites), deploys the static Next.js site and fresh rookaxis-extension.zip via deploy-pages.yml, and automatically tags and publishes a new SHA-256 GitHub Release via release.yml whenever manifest.json advances."
-  }
-];
-
-export default function Faq() {
-  const [openIdx, setOpenIdx] = useState<number | null>(0);
-
-  return (
-    <section id="faq" className="section">
-      <div className="container">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">Technical Specifications &amp; Engineering Q&amp;A</span>
-            <h2
-              style={{
-                margin: "10px 0 0",
-                fontSize: "clamp(2rem, 4.3vw, 3.4rem)",
-                fontWeight: 800,
-                letterSpacing: "-0.035em",
-                lineHeight: 1.06
-              }}
-            >
-              Direct architectural answers.
-            </h2>
-          </div>
-          <p className="lede">
-            Details on discrete GPU acceleration, custom neural weights, Manifest V3 isolation, automated CI/CD
-            releases, and open-source licensing.
-          </p>
-        </div>
-
-        <div style={{ borderTop: "1px solid var(--color-border)" }}>
-          {FAQS.map((item, idx) => {
-            const isOpen = openIdx === idx;
-            return (
-              <div key={item.q} style={{ borderBottom: "1px solid var(--color-border)" }}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  style={{
-                    width: "100%",
-                    minHeight: 56,
-                    padding: "18px 4px",
-                    border: 0,
-                    background: "transparent",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 16,
-                    textAlign: "left",
-                    cursor: "pointer"
-                  }}
-                >
-                  <span style={{ display: "inline-flex", alignItems: "baseline", gap: 14 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--color-accent)" }}>
-                      0{idx + 1}
-                    </span>
-                    <strong style={{ fontSize: "clamp(1rem, 1.35vw, 1.18rem)" }}>{item.q}</strong>
-                  </span>
-                  <span
-                    className="mono"
-                    aria-hidden="true"
-                    style={{
-                      fontSize: 18,
-                      color: isOpen ? "var(--color-accent)" : "var(--color-text-muted)",
-                      flex: "none"
-                    }}
-                  >
-                    {isOpen ? "−" : "+"}
-                  </span>
-                </button>
-
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
-                      style={{ overflow: "hidden" }}
-                    >
-                      <p
-                        style={{
-                          margin: "0 0 20px 30px",
-                          maxWidth: "74ch",
-                          fontSize: 14.5,
-                          lineHeight: 1.7,
-                          color: "var(--color-text-secondary)"
-                        }}
-                      >
-                        {item.a}
-                      </p>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </div>
-            );
-          })}
+export default function Faq(){
+  const {t,cue}=usePreferences();
+  const [open,set]=useState<number|null>(0);
+  const items=[
+    [t("Where does Rookaxis work?","রুকঅ্যাক্সিস কোথায় ব্যবহার করব?"),
+      t("The extension is built for desktop Chrome, Edge and Brave on Chess.com and Lichess. On a phone, you can still use the playground here to play, solve puzzles and explore openings.","ডেস্কটপের Chrome, Edge ও Brave-এ Chess.com আর Lichess-এর জন্য এক্সটেনশনটি তৈরি। ফোন থেকেও এই সাইটের প্লেগ্রাউন্ডে দাবা খেলা, পাজল সমাধান আর ওপেনিং অনুশীলন করা যায়।")],
+    [t("Can I try it before installing?","ইনস্টল করার আগে দেখে নিতে পারি?"),
+      t("Yes. The interactive tour shows how to read a line. The separate playground runs Stockfish in your browser and lets you bring a game in as PGN or set up a position with FEN. Leela and Maia are in the extension.","হ্যাঁ। ডেমোতে চাল আর তার ব্যাখ্যা দেখুন। প্লেগ্রাউন্ডে ব্রাউজারের ভেতরই Stockfish চলে। PGN থেকে খেলা বা FEN থেকে পজিশন এনে দেখতে পারেন। Leela আর Maia পাবেন এক্সটেনশনে।")],
+    [t("When can I use engine analysis?","ইঞ্জিন বিশ্লেষণ কখন ব্যবহার করব?"),
+      t("Use it for personal study, analysis of completed games and practice where assistance is allowed. Keep it off during live games against other people. Always follow the rules of the platform and event.","নিজের পড়াশোনা, শেষ হওয়া খেলা পর্যালোচনা আর অনুমতি আছে এমন অনুশীলনে ব্যবহার করুন। অন্য মানুষের সঙ্গে লাইভ ম্যাচ চলার সময় বন্ধ রাখুন। যে প্ল্যাটফর্ম আর ইভেন্টে খেলছেন তার নিয়ম মেনে চলুন।")],
+    [t("What stays on my device?","কোন তথ্য আমার ডিভাইসে থাকে?"),
+      t("The playground engine runs locally; your library and studies stay in this browser. Online rooms store display names, moves, clocks and private reconnect keys on the room server. The latest 20 completed rounds per room stay for up to 7 days and are visible to anyone with its code. The extension’s optional online opening and endgame lookups send positions to external services.","প্লেগ্রাউন্ডের ইঞ্জিন এই ডিভাইসেই চলে; লাইব্রেরি ও স্টাডি এই ব্রাউজারে থাকে। অনলাইন রুম সার্ভারে নাম, চাল, ঘড়ি ও ব্যক্তিগত reconnect key রাখা হয়। রুমের সর্বশেষ ২০টি শেষ হওয়া রাউন্ড সর্বোচ্চ ৭ দিন থাকে; কোড জানা যে কেউ দেখতে পারেন। এক্সটেনশনে অনলাইন ওপেনিং বা এন্ডগেম তথ্য চাইলে পজিশন বাইরের সেবায় যায়।")],
+    [t("Why did I get a ZIP file?","ZIP ফাইল ডাউনলোড হলো কেন?"),
+      t("This release installs manually. Extract the ZIP before selecting Load unpacked. If the browser says it cannot find the manifest, open the extracted folder and choose the inner folder containing manifest.json.","এই সংস্করণটি হাতে ইনস্টল করতে হয়। Load unpacked বাছার আগে ZIP খুলে নিন। ম্যানিফেস্ট পাওয়া না গেলে ফোল্ডারটি খুলে ভেতরের যে ফোল্ডারে manifest.json আছে সেটি বেছে নিন।")],
+    [t("How do I update or remove it?","আপডেট বা সরাব কীভাবে?"),
+      t("For an update, download the new release, replace the files inside the same installation folder, then click Reload on the extension card. To uninstall, choose Remove on that card in your browser’s extensions page.","আপডেটের জন্য নতুন রিলিজ ডাউনলোড করে আগের ফোল্ডারের ফাইলগুলো বদলে নিন। ব্রাউজারের এক্সটেনশন পেজে রুকঅ্যাক্সিস কার্ডে Reload চাপুন। আনইনস্টল করতে একই কার্ডে Remove চাপুন।")]
+  ];
+  const links=[
+    ["#install",t("See installation steps","ইনস্টল করার ধাপ দেখুন")],
+    [PLAY,t("Try the playground","প্লেগ্রাউন্ড খুলুন")],
+    ["#playground",t("Practise with this puzzle","এই পাজলে অনুশীলন করুন")],
+    [PLAY+"?mode=analysis",t("Open your study desk","বিশ্লেষণের বোর্ড খুলুন")],
+    ["#install",t("Follow the install guide","ইনস্টল নির্দেশনা দেখুন")],
+    [RELEASE_PAGE,t("View releases on GitHub","গিটহাবে রিলিজ দেখুন")]
+  ];
+  return <section id="faq" className="light questions" aria-labelledby="faq-heading">
+    <div className="wrap">
+      <div className="chapter label"><span>{t("Frequently asked","সাধারণ জিজ্ঞাসা")}</span><span>01 — 0{items.length}</span></div>
+      <div className="faq-layout">
+        <div className="faq-intro"><Reveal><h2 id="faq-heading" className="section-title">{t("Good to","জেনে")} <em className="em">{t("know.","নিন।")}</em></h2></Reveal><p>{t("A few answers before your next move.","পরের চালের আগে কিছু প্রশ্নের উত্তর।")}</p></div>
+        <div className="accordions">
+          {items.map(([question,answer],i)=><div className="question" key={i}>
+            <h3><button id={"question-"+i} aria-expanded={open===i} aria-controls={"answer-"+i} onClick={()=>{set(open===i?null:i);cue("switch");}}>
+              <span className="label question-number" aria-hidden="true">0{i+1}</span><span>{question}</span><Plus size={23} strokeWidth={1.55}/>
+            </button></h3>
+            <div id={"answer-"+i} role="region" aria-labelledby={"question-"+i} className="response" aria-hidden={open!==i} inert={open!==i}>
+              <div><p>{answer}</p><a className="text-link" href={links[i][0]}>{links[i][1]}<ArrowUpRight size={16}/></a></div>
+            </div>
+          </div>)}
         </div>
       </div>
-    </section>
-  );
+    </div>
+  </section>;
 }

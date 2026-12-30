@@ -1,0 +1,12 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const installed=path.join(process.env.ProgramFiles??'C:/Program Files','Docker/Docker/resources/bin/docker.exe');
+const docker=process.platform==='win32'&&existsSync(installed)?installed:'docker';
+const action=process.argv[2];
+if(!['stop','ps','logs','config'].includes(action))throw Error('Choose stop, ps, logs, or config.');
+const result=spawnSync(docker,['compose','--env-file','infra/.env','-f','infra/compose.yml',action,...process.argv.slice(3)],{cwd:root,stdio:'inherit',windowsHide:true});
+if(result.error)console.error('Docker Desktop is unavailable:',result.error.message);
+process.exitCode=result.status??1;

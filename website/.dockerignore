@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+.data
+.tools
+.git
+ai/.venv
+**/__pycache__
+services/**/target
+services/**/node_modules
+services/**/dist
+infra/.env
+output
+.playwright-cli

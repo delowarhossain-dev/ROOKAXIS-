@@ -3,11 +3,11 @@
   "shortName": "ROOKAXIS",
   "version": "4.3.1",
   "zipFileName": "rookaxis-extension.zip",
-  "zipBytes": 47144349,
-  "zipSizeMB": "44.96",
-  "unpackedBytes": 49617932,
+  "zipBytes": 47137994,
+  "zipSizeMB": "44.95",
+  "unpackedBytes": 49617893,
   "unpackedSizeMB": "47.32",
   "fileCount": 60,
-  "sha256": "2c21f526574c7afa802a780da60c45e902ae4371cb44b4611e77360a97fd0f10",
-  "builtAt": "2026-12-28T13:50:05.270Z"
+  "sha256": "b49ec6e908a4740cdabc4aff81dc3e6e5a70d05b2ee14e4d24297f53b86eb187",
+  "builtAt": "2026-12-28T13:55:45.644Z"
 }

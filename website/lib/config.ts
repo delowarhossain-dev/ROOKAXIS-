@@ -1,23 +1,15 @@
-// Pure isomorphic configuration & GitHub Pages basePath helpers (safe in both Server and Client Components)
+import release from "@/public/downloads/package-meta.json";
 
 export const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH || "").trim().replace(/\/+$/, "");
-
-export function withBasePath(assetPath: string): string {
-  if (!assetPath) return BASE_PATH || "/";
-  if (/^https?:\/\//i.test(assetPath)) return assetPath;
-  const clean = assetPath.startsWith("/") ? assetPath : `/${assetPath}`;
-  return `${BASE_PATH}${clean}`;
+export function withBasePath(path: string) {
+  return /^(?:https?:)?\/\//i.test(path) ? path : BASE_PATH + (path.startsWith("/") ? path : "/" + path);
 }
 
-export const GITHUB_REPO = process.env.NEXT_PUBLIC_GITHUB_REPO || "delowarhossain-dev/ROOKAXIS-";
-export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
-export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
-export const GITHUB_LATEST_RELEASE_URL = `${GITHUB_REPO_URL}/releases/latest`;
-export const GITHUB_LATEST_ZIP_URL = `${GITHUB_REPO_URL}/releases/latest/download/rookaxis-extension.zip`;
-export const GITHUB_LATEST_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-export const GITHUB_ACTIONS_URL = `${GITHUB_REPO_URL}/actions`;
-
-export const DOWNLOAD_URL = withBasePath("/downloads/rookaxis-extension.zip");
-export const META_URL = withBasePath("/downloads/package-meta.json");
-export const VERSION = "4.3.1";
-export const ZIP_SIZE_MB = "44.96 MB";
+export const REPO = "https://github.com/" + (process.env.NEXT_PUBLIC_GITHUB_REPO || "delowarhossain-dev/ROOKAXIS-");
+export const RELEASE = release;
+export const RELEASE_PAGE = REPO + "/releases/tag/v" + release.version;
+export const DOWNLOAD_URL = REPO + "/releases/download/v" + release.version + "/" + release.zipFileName;
+export const ENGINE_URL = withBasePath("/engine/stockfish-19-lite-single.js");
+export const ENGINE_SOURCE = "https://github.com/nmrugg/stockfish.js/tree/v19.0.2";
+export const PLAY = withBasePath("/play/");
+export const ROOMS_URL = (process.env.NEXT_PUBLIC_ROOMS_URL || "").trim();

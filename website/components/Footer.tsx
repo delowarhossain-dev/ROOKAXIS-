@@ -1,131 +1,43 @@
-import {
-  GITHUB_ACTIONS_URL,
-  GITHUB_RELEASES_URL,
-  GITHUB_REPO_URL,
-  VERSION,
-  withBasePath
-} from "@/lib/config";
+"use client";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
+import { motion, useScroll, useTransform } from "motion/react";
+import { useRef } from "react";
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import { PLAY, RELEASE_PAGE, REPO } from "@/lib/config";
+import { DownloadButton, Emblem } from "./Common";
+import { usePreferences } from "./Preferences";
 
-export default function Footer() {
-  return (
-    <footer
-      style={{
-        position: "relative",
-        zIndex: 1,
-        borderTop: "1px solid var(--color-border)",
-        background: "var(--color-canvas)",
-        paddingTop: 56,
-        paddingBottom: 36,
-        overflow: "hidden"
-      }}
-    >
-      <div className="container">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 20,
-            paddingBottom: 32,
-            borderBottom: "1px solid var(--color-border)"
-          }}
-        >
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={withBasePath("/brand/logo-horizontal-dark.png")}
-              alt="ROOKAXIS"
-              width={168}
-              height={42}
-              style={{ height: 34, width: "auto", objectFit: "contain" }}
-            />
-            <span className="micro">THINK. ANALYZE. IMPROVE.</span>
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn"
-              style={{ minHeight: 44 }}
-            >
-              <span className="mono" style={{ fontSize: 11.5 }}>
-                GITHUB REPO
-              </span>
-            </a>
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn"
-              style={{ minHeight: 44 }}
-            >
-              <span className="mono" style={{ fontSize: 11.5 }}>
-                RELEASES
-              </span>
-            </a>
-            <a
-              href={GITHUB_ACTIONS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn"
-              style={{ minHeight: 44 }}
-            >
-              <span className="mono" style={{ fontSize: 11.5 }}>
-                CI/CD PIPELINE
-              </span>
-            </a>
-            <a href="#hero" className="btn" style={{ minHeight: 44 }}>
-              <span className="mono" style={{ fontSize: 11.5 }}>
-                BACK TO TOP &uarr;
-              </span>
-            </a>
-          </div>
-        </div>
-
-        {/* Monumental Clipped Watermark (horizontal overflow immune + pointer-events-none) */}
-        <div
-          aria-hidden="true"
-          style={{
-            overflow: "hidden",
-            pointerEvents: "none",
-            userSelect: "none",
-            padding: "20px 0 8px"
-          }}
-        >
-          <div
-            style={{
-              fontWeight: 800,
-              fontSize: "clamp(3.4rem, 15.2vw, 14.2rem)",
-              lineHeight: 0.84,
-              letterSpacing: "-0.055em",
-              color: "rgba(244, 246, 243, 0.08)",
-              whiteSpace: "nowrap"
-            }}
-          >
-            ROOKAXIS®
-          </div>
-        </div>
-
-        <div
-          className="mono"
-          style={{
-            marginTop: 16,
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            gap: 12,
-            fontSize: 10.5,
-            letterSpacing: "0.12em",
-            color: "var(--color-text-muted)"
-          }}
-        >
-          <span>ROOKAXIS v{VERSION} · CHROME MANIFEST V3 · 100% LOCAL EXECUTION</span>
-          <span>STOCKFISH 19 &amp; LEELA CHESS ZERO DISTRIBUTED UNDER GPL-3.0</span>
-        </div>
+export default function Footer(){
+  const {t}=usePreferences();
+  const root=useRef<HTMLElement>(null);
+  const reduce=useReducedMotion();
+  const {scrollYProgress}=useScroll({target:root,offset:["start end","end end"]});
+  const y=useTransform(scrollYProgress,[0,1],["23%","0%"]);
+  return <footer className="end" ref={root}>
+    <div className="wrap">
+      <div className="end-top">
+        <div><h2>{t("Your move.","এবার আপনার চাল।")}</h2><p className="end-invite">{t("Take a closer look at your chess.","নিজের দাবাকে আরেকটু কাছ থেকে দেখুন।")}</p><div className="end-actions"><DownloadButton short/><a className="text-link" href={PLAY}>{t("Play in your browser","ব্রাউজারেই খেলুন")}<ArrowUpRight size={17}/></a></div></div>
+        <nav aria-label={t("Footer","ফুটার")}>
+          <a href="#film">{t("Watch the film","ফিল্ম দেখুন")}</a>
+          <a href="#features">{t("Features","ফিচার")}</a>
+          <a href={PLAY}>{t("Playground","প্লেগ্রাউন্ড")}<ArrowUpRight size={15}/></a>
+          <a href="#install">{t("Install","ইনস্টল")}</a>
+          <a href="#faq">{t("FAQ","জিজ্ঞাসা")}</a>
+        </nav>
+        <nav aria-label={t("Project links","প্রজেক্ট লিংক")}>
+          <a href={REPO} target="_blank" rel="noopener noreferrer">GitHub<ArrowUpRight size={15}/></a>
+          <a href={RELEASE_PAGE} target="_blank" rel="noopener noreferrer">{t("Releases","রিলিজ")}<ArrowUpRight size={15}/></a>
+          <a href={REPO+"/issues"} target="_blank" rel="noopener noreferrer">{t("Report an issue","সমস্যা জানান")}<ArrowUpRight size={15}/></a>
+        </nav>
+        <a className="circle" aria-label={t("Back to top","উপরে ফিরুন")} href="#overview"><ArrowUp size={21}/></a>
       </div>
-    </footer>
-  );
+      <div className="end-logo" aria-hidden="true">
+        <motion.div lang="en" style={reduce?{}:{y}}><Emblem/>Rookaxis</motion.div>
+      </div>
+      <div className="end-note">
+        <span lang="en">© {new Date().getFullYear()} Rookaxis</span>
+        <span>{t("Independent project. No affiliation with Chess.com or Lichess.","স্বতন্ত্র প্রকল্প। Chess.com বা Lichess-এর সঙ্গে কোনো আনুষ্ঠানিক সম্পর্ক নেই।")}</span>
+      </div>
+    </div>
+  </footer>;
 }

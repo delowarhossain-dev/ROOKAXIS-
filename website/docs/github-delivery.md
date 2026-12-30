@@ -1,0 +1,36 @@
+# GitHub delivery and operating boundary
+
+Development is released to `main` in verified commits. The website and platform live under `website/`; extension source and the extension release workflow are independent. Website builds never run `package:ext`, package the extension, or replace its release assets.
+
+## Verification and delivery
+
+`Platform Quality & Delivery` runs on `main`, `ship/**`, `feat/**`, development branches and website pull requests. Four parallel jobs check website rules/storage/rooms/model tests, TypeScript and the Pages export; account API tests/build and production dependency audit; locked Rust tests; and the Python worker using the committed CPU dependency lock. Node 26 and Rust 1.97 match the production containers. Python 3.12 matches the worker image.
+
+After these pass, a disposable Ubuntu runner builds all four production images sequentially to control peak memory. It starts Postgres, Redis, Mailpit, API, Rust games, Stockfish worker and the web gateway. The rehearsal registers and verifies two accounts, verifies study answers, consent and withdrawal, rated matching, illegal-move rejection, restart recovery, idempotency, checkmate persistence, rating application, archives, blocking and password reset. It also checks video range responses, the 3D model and private-path exclusion. A database dump is restored into a separate database; user/game/event/rating row counts must agree.
+
+Runner passwords, emails, databases, dumps, contributions and model weights are never uploaded. Only the credential-free JSON reports and image digest manifest are retained for 14 days. The static Pages export is retained for 7 days. Failed commands fail the workflow. No training, paid model calls or film rendering runs in CI.
+
+On a successful `main` push the exact images exercised by the rehearsal are pushed to:
+
+```
+ghcr.io/delowarhossain-dev/rookaxis-web:<full-commit-sha>
+ghcr.io/delowarhossain-dev/rookaxis-api:<full-commit-sha>
+ghcr.io/delowarhossain-dev/rookaxis-game:<full-commit-sha>
+ghcr.io/delowarhossain-dev/rookaxis-ai:<full-commit-sha>
+```
+
+Use the digests in the workflow's `platform-evidence/images.txt` when deploying. A failed publish blocks Pages. Rerunning the commit is supported; no mutable `latest` tag is used. Images target Linux amd64, matching the tested GitHub runner. Other architectures are unverified. Package visibility is controlled in GitHub Packages; a private package requires a read credential on the deployment host. The Actions `GITHUB_TOKEN` handles CI publication; no personal token is stored in the repository.
+
+`Deploy Verified Website` consumes the Pages artifact from that exact successful main run. It checks the run's repository, event and conclusion, and rejects a superseded main SHA before deployment. It does not rebuild the site or package extension assets. The current project-site base path is `/ROOKAXIS-`; update and verify that build setting before moving to a root custom domain.
+
+## What GitHub hosts
+
+GitHub stores source/history, runs tests, publishes container images and serves the static website at <https://delowarhossain-dev.github.io/ROOKAXIS-/>. [GitHub Pages is static hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages). Accounts, live games, queues and persistent databases require an always-on deployment host. GitHub Actions is used for disposable verification, not as the live game server. Container publication follows [GitHub's registry workflow](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).
+
+For a persistent host, use the runbook's private configuration and volumes, authenticate to GHCR if needed, then set `ROOKAXIS_IMAGE_PREFIX=ghcr.io/delowarhossain-dev/rookaxis` and `ROOKAXIS_IMAGE_TAG=<verified-sha>`. Run `docker compose --env-file infra/.env -f infra/compose.yml pull` followed by `up -d --no-build`. Keep the gateway behind HTTPS, configure real transactional email, and finish the public-launch requirements in [platform-runbook.md](platform-runbook.md). The development Compose file defaults to loopback-only ports and Mailpit; it is a rehearsal baseline.
+
+## Rollback and data
+
+Record the previous deployed image digests and take an encrypted off-host database backup before a release. Change the image tag back to the previous verified SHA and use `up -d --no-build` to roll application containers back. **Do not automatically roll the database back.** New migrations must be additive and compatible with the previous application version. Restore a backup only as a deliberate recovery operation, after validating it in an isolated database. Database and model artifacts remain separate from images and static exports.
+
+The extension workflow runs only for extension paths or an explicit dispatch. `.github/workflows/release.yml` remains independent. No extension version, tag or release asset is changed by platform delivery.

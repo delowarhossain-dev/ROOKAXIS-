@@ -1,0 +1,74 @@
+name: rookaxis-platform
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: rookaxis
+      POSTGRES_USER: rookaxis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run infra/setup.ps1 first}
+    volumes: ["../.data/platform/postgres:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U rookaxis -d rookaxis"], interval: 5s, timeout: 3s, retries: 20}
+    restart: unless-stopped
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes: ["../.data/platform/redis:/data"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20}
+    restart: unless-stopped
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports: ["127.0.0.1:8025:8025"]
+    volumes: ["../.data/platform/mail:/data"]
+    environment: {MP_DATABASE: /data/mailpit.db}
+  api:
+    image: ${ROOKAXIS_IMAGE_PREFIX:-rookaxis-local}-api:${ROOKAXIS_IMAGE_TAG:-dev}
+    build: {context: .., dockerfile: infra/api.Dockerfile}
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://rookaxis:${POSTGRES_PASSWORD}@postgres:5432/rookaxis
+      REDIS_URL: redis://redis:6379
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Run infra/setup.ps1 first}
+      BETTER_AUTH_URL: ${PUBLIC_ORIGIN:-http://localhost:8080}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_FROM: RookAxis <accounts@rookaxis.local>
+      AI_WORKER_URL: http://ai:8000
+      AI_WORKER_SECRET: ${AI_WORKER_SECRET:?Run infra/setup.ps1 first}
+      TRUST_PROXY: 'true'
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  game:
+    image: ${ROOKAXIS_IMAGE_PREFIX:-rookaxis-local}-game:${ROOKAXIS_IMAGE_TAG:-dev}
+    build: {context: .., dockerfile: infra/game.Dockerfile}
+    environment:
+      DATABASE_URL: postgres://rookaxis:${POSTGRES_PASSWORD}@postgres:5432/rookaxis
+      REDIS_URL: redis://redis:6379
+      GAME_BIND: 0.0.0.0:4001
+      RUST_LOG: rookaxis_game=info
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+  ai:
+    image: ${ROOKAXIS_IMAGE_PREFIX:-rookaxis-local}-ai:${ROOKAXIS_IMAGE_TAG:-dev}
+    build: {context: .., dockerfile: infra/ai.Dockerfile}
+    environment:
+      AI_WORKER_SECRET: ${AI_WORKER_SECRET:?Run infra/setup.ps1 first}
+      STOCKFISH_PATH: /usr/games/stockfish
+      CHESSMIND_DATA: /data
+      OMP_NUM_THREADS: 2
+    volumes: ["../.data/chessmind-v2:/data:ro"]
+    restart: unless-stopped
+  web:
+    image: ${ROOKAXIS_IMAGE_PREFIX:-rookaxis-local}-web:${ROOKAXIS_IMAGE_TAG:-dev}
+    build: {context: .., dockerfile: infra/web.Dockerfile}
+    ports: ["127.0.0.1:${PLATFORM_PORT:-8080}:80"]
+    depends_on: [api, game, ai]
+    restart: unless-stopped
