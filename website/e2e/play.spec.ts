@@ -71,14 +71,15 @@ test('archive API fixture preserves rows on failure and retries older games with
     return route.fulfill({status:404,json:{error:'Unexpected fixture request.'}});
   });
   await page.goto('play/?mode=online');
-  const rows=page.locator('.platform-archive-row');
+  const archive=page.locator('.platform-archive');
+  const rows=archive.locator('.platform-archive-row');
   await expect(rows).toHaveCount(2);
   await page.getByRole('button',{name:'Load older games',exact:true}).click();
-  await expect(page.getByRole('alert')).toHaveText('History temporarily unavailable.');
+  await expect(archive.getByRole('alert')).toHaveText('History temporarily unavailable.');
   await expect(rows).toHaveCount(2);
   await page.getByRole('button',{name:'Retry older games',exact:true}).click();
   await expect(rows).toHaveCount(3);
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(archive.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Load older games',exact:true})).toHaveCount(0);
   expect(olderAttempts).toBe(2);
 });
