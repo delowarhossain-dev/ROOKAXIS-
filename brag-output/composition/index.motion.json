@@ -1,0 +1,12 @@
+{
+  "duration": 20,
+  "assertions": [
+    { "kind": "appearsBy", "selector": "#hook-copy", "bySec": 0.6 },
+    { "kind": "appearsBy", "selector": "#play-title", "bySec": 4.6 },
+    { "kind": "before", "a": "#move-e4", "b": "#move-e5" },
+    { "kind": "before", "a": "#move-e5", "b": "#move-nf3" },
+    { "kind": "staysInFrame", "selector": "#play-e2" },
+    { "kind": "appearsBy", "selector": "#review-c", "bySec": 12.5 },
+    { "kind": "appearsBy", "selector": "#outro-copy", "bySec": 16.6 }
+  ]
+}

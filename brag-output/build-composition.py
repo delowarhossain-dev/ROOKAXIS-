@@ -72,14 +72,14 @@ em{font-family:Instrument,serif;color:#c3f952;font-weight:400}.desc{font-size:32
 .rail{margin-top:44px;width:620px;border-top:1px solid #42473d;padding-top:26px}.rail-head{display:flex;justify-content:space-between;font-size:28px;color:#b1b3ad;margin-bottom:22px}
 .moves{display:grid;grid-template-columns:70px 220px 200px;row-gap:12px;font-size:34px;line-height:1.5}.moves .number{color:#b1b3ad}.move{padding:2px 20px}.selected{background:#c3f952;color:#121311;border-radius:5px}
 .footer{position:absolute;bottom:62px;left:112px;right:112px;display:flex;justify-content:space-between;font-size:28px;color:#b1b3ad}
-#root[data-composition-id="review"] h2{font-size:80px}
-#root[data-composition-id="review"] .desc{font-size:30px;line-height:1.3;margin-top:24px}
-#root[data-composition-id="review"] .rail{margin-top:28px;padding-top:18px}
 '''
 
 
 def scene(name, body, animations):
-    text = f'''<template><style>{style}</style><div id="root" data-composition-id="{name}" data-width="1920" data-height="1080">{body}</div><script>
+    scene_style = style
+    if name == "review":
+        scene_style += '''h2{font-size:80px}.desc{font-size:30px;line-height:1.3;margin-top:24px}.rail{margin-top:28px;padding-top:18px}'''
+    text = f'''<template><style>{scene_style}</style><div id="root" data-composition-id="{name}" data-width="1920" data-height="1080">{body}</div><script>
 const tl=gsap.timeline({{paused:true}});
 {animations}
 window.__timelines["{name}"]=tl;
