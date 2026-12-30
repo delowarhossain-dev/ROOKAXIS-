@@ -1,4 +1,4 @@
-import {expect, test, type Page} from "@playwright/test";
+import {expect, test, type Locator, type Page} from "@playwright/test";
 import {filmOrder, films, filmFiles, filmStudy} from "../lib/films";
 
 test.use({reducedMotion:"reduce"});
@@ -107,4 +107,161 @@ test("the Bengali hero plays just one caption track and returns focus on Escape"
   await expect(player.locator(".film-window-actions")).toContainText("BN");
   await page.keyboard.press("Escape");
   await expect(preview).toBeFocused();
+});
+
+async function move(board: Locator, from: string, to: string) {
+  await board.locator('[data-square="'+from+'"]').click();
+  await board.locator('[data-square="'+to+'"]').click();
+}
+
+const savedLessons = (page: Page) => page.evaluate(() =>
+  JSON.parse(localStorage.getItem("rookaxis.desk.filmLessons") ?? "[]"));
+
+test("pause and solve keeps the same film, captions, sound and progress through the en passant mate", async ({page}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // Hold the very first bytes to check caption selection during buffering.
+  let release!: () => void;
+  const start = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/*.mp4", async route => { await start; await route.continue(); });
+  await page.goto("?film=passing&solve=1#film");
+  await expect(page.locator("#film").getByRole("switch")).toBeChecked();
+  await page.locator("#film .film-chapters button").filter({hasText:"Your move"}).click();
+  const player = page.locator(".film-player");
+  const video = player.locator("video");
+  const puzzle = player.locator(".film-puzzle");
+  await player.getByRole("button",{name:"Show English captions"}).click();
+  await player.getByRole("button",{name:"Show Bengali captions"}).click();
+  release();
+  await expect(player).toHaveAttribute("data-playback","playing");
+  await player.getByRole("button", {name:"Turn sound on"}).click();
+  const original = await video.elementHandle();
+  await expect(puzzle).toBeVisible({timeout:10000});
+  await expect(player).toHaveAttribute("data-playback","paused");
+  await expect(video).toHaveJSProperty("paused",true);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(films.passing.decision,2);
+  await expect(puzzle).toBeFocused();
+  await expect(puzzle.locator(".film-played")).not.toContainText("exd6");
+  await move(puzzle, "e5","d6");
+  await expect(puzzle.locator(".film-played")).toHaveText("exd6#");
+  await expect(puzzle.locator('[data-square="d5"]')).toHaveAccessibleName("Empty d5");
+  await expect(puzzle.locator('[data-square="d6"]')).toHaveAccessibleName("White pawn d6");
+  await expect(puzzle.getByRole("link")).toHaveAttribute("href",/mode=coach&n=6&board=studio$/);
+  await expect.poll(() => savedLessons(page)).toEqual(["passing"]);
+  const resume = puzzle.getByRole("button",{name:"Continue film"});
+  await expect(resume).toBeFocused();
+  await resume.click();
+  await expect(player).toHaveAttribute("data-playback","playing");
+  expect(await video.evaluate((v, prior) => v === prior,original)).toBe(true);
+  await expect(video).toHaveJSProperty("muted",false);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.textTracks[1].mode)).toBe("showing");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(films.passing.reveal);
+  await expect(puzzle).toHaveCount(0);
+  await player.getByRole("button",{name:"Open cinema view"}).click();
+  await expect(page.locator("dialog video")).toBeVisible();
+  await expect(player).toHaveAttribute("data-playback","playing");
+  await player.locator(".try-position").click();
+  await expect(puzzle).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".film-play-board a").first().click();
+  await expect(page.locator(".lesson-picker button").last().locator('[aria-label="Solved"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a Bengali cinema promotion can be cancelled, retried after stalemate and solved without help", async ({page}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  await page.addInitScript(() => localStorage.setItem("rookaxis.lang","bn"));
+  await page.goto("?film=fourth&solve=1");
+  const hero = page.locator(".hero-film-preview");
+  await expect(hero).toContainText(films.fourth.title[1]);
+  await hero.click();
+  const player = page.locator(".film-modal .film-player");
+  await expect(player.getByRole("switch")).toBeChecked();
+  await player.locator(".film-chapters button").nth(1).click();
+  const puzzle = player.locator(".film-puzzle");
+  await expect(puzzle).toBeVisible({timeout:10000});
+  await move(puzzle,"f7","f8");
+  const promotion = puzzle.getByRole("dialog");
+  await expect(promotion).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(promotion).toHaveCount(0);
+  await expect(puzzle).toBeVisible();
+  await move(puzzle,"f7","f8");
+  await promotion.getByRole("button",{name:"মন্ত্রী"}).click();
+  await expect(puzzle.getByRole("status")).toContainText("স্টেলমেট");
+  await move(puzzle,"f7","f8");
+  await promotion.getByRole("button",{name:"ঘোড়া"}).click();
+  await expect(puzzle.locator(".film-played")).toHaveText("f8=N#");
+  expect(await savedLessons(page)).toEqual([]);
+  await puzzle.getByRole("button",{name:"আবার শুরু"}).click();
+  await move(puzzle,"f7","f8");
+  await promotion.getByRole("button",{name:"ঘোড়া"}).click();
+  await expect.poll(() => savedLessons(page)).toEqual(["fourth"]);
+  await puzzle.getByRole("button",{name:"ভিডিও চালান"}).click();
+  await expect(player).toHaveAttribute("data-playback","playing");
+  await page.keyboard.press("Escape");
+  await expect(hero).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
+});
+
+test("chapter skips, replay and the two forced replies respect pause and solve", async ({page}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  test.setTimeout(55000);
+  await page.goto("?film=queen#film");
+  const toggle = page.locator("#film").getByRole("switch");
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(page).toHaveURL(/solve=1#film$/);
+  const chapters = page.locator("#film .film-chapters button");
+  await chapters.filter({hasText:"Review"}).click();
+  const player = page.locator(".film-player");
+  const puzzle = player.locator(".film-puzzle");
+  await expect(player).toHaveAttribute("data-playback","playing");
+  await expect(player.locator(".try-position")).toBeVisible();
+  await expect(puzzle).toHaveCount(0);
+  await chapters.filter({hasText:"Your move"}).click();
+  await expect(puzzle).toBeVisible({timeout:10000});
+  await move(puzzle,"c4","f7");
+  await expect(puzzle.locator(".film-played span").nth(1)).toHaveText("Ke7");
+  await move(puzzle,"c3","d5");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["Bxf7+","Ke7","Nd5#"]);
+  await expect.poll(() => savedLessons(page)).toEqual(["queen"]);
+  await puzzle.getByRole("button",{name:"Continue film"}).click();
+  await chapters.filter({hasText:"Your move"}).click();
+  await expect(puzzle).toBeVisible({timeout:10000});
+  await expect(puzzle.locator(".film-played")).not.toContainText("Bxf7");
+  await page.locator(".film-programme button").nth(2).click();
+  await expect(toggle).toBeChecked();
+  await page.locator(".film-cover").click();
+  await expect(puzzle).toBeVisible({timeout:10000});
+  await puzzle.getByRole("button",{name:"Hint",exact:true}).click();
+  await expect(puzzle.locator(".marked")).toHaveCount(2);
+  await move(puzzle,"b3","g8");
+  await expect(puzzle.locator(".film-played span").nth(1)).toHaveText("Rxg8");
+  await move(puzzle,"h6","f7");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["Qg8+","Rxg8","Nf7#"]);
+  await puzzle.getByRole("button",{name:"Continue film"}).click();
+  expect(await savedLessons(page)).toEqual(["queen"]);
+  await toggle.click();
+  await expect(page).not.toHaveURL(/solve=1/);
+  await chapters.first().click();
+  await expect.poll(() => player.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(films.square.reveal);
+  await expect(puzzle).toHaveCount(0);
+});
+
+test("a failed optional puzzle download still lets the viewer continue the original movie", async ({page}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  await page.goto("?film=passing&solve=1#film");
+  await expect(page.locator("#film").getByRole("switch")).toBeChecked();
+  // Block late scripts only. Do not rely on a particular bundler's chunk names.
+  await page.route("**/_next/static/chunks/**", route =>
+    route.request().resourceType() === "script" ? route.abort() : route.continue());
+  await page.locator("#film .film-chapters button").filter({hasText:"Your move"}).click();
+  const player = page.locator(".film-player");
+  await expect(player.getByRole("status")).toContainText("The board could not load.",{timeout:12000});
+  await expect(player.getByRole("button",{name:"Retry board"})).toBeVisible();
+  await player.getByRole("button",{name:"Continue film"}).click();
+  await expect(player).toHaveAttribute("data-playback","playing");
+  await expect.poll(() => player.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(films.passing.reveal);
 });

@@ -71,6 +71,15 @@ test("each film and chapter leads back to the corresponding study", () => {
     assert.equal(link.hash, "#film");
     assert.equal(linkedFilm(link.search), id);
     if (id !== "square") assert.equal(film.seconds, edit[id].duration);
+    const question = chapterAt(film, film.decision);
+    assert.ok(film.decision - question.at >= 1, id + " must show the question before stopping");
+    assert.ok(film.reveal - film.decision >= 1, id + " must leave room before revealing the answer");
+    assert.ok(film.reveal < film.seconds);
+    if (id !== "square") {
+      const cuts = edit[id].cuts;
+      assert.ok(edit[id].paper.includes(question.at));
+      assert.equal(cuts[cuts.indexOf(question.at) + 1], film.reveal);
+    } else assert.equal(film.chapters[1].at, film.reveal);
     assert.equal(film.chapters[0].at, 0);
     for (const [i, chapter] of film.chapters.entries()) {
       assert.ok(chapter.at < film.seconds);

@@ -181,7 +181,7 @@ export default function Board({fen,onPlay,disabled=false,flip=false,last,hint,co
   const toIndex=last?order.indexOf(last.to):0;
   const boardName=label||t("Chessboard","দাবার বোর্ড");
   const targets=rules?.targets||legal.map(m=>m.to);
-  const scene:SceneState={fen,flip,hold:held,last,hint,selected,legal:targets,check:check||null,focus:keyFocus?focus:null,theme,coordinates};
+  const scene:SceneState={fen,flip,hold:held,last,hint,selected,legal:targets,check:check||null,focus:active&&keyFocus?focus:null,theme,coordinates};
   return <div className={"board-shell palette-"+theme+(is3d?" in-3d":"")}>
     <div className={"chess-board"+(active?" interactive":"")+(held?" grabbing":"")} ref={board}
       role="group" aria-label={boardName} onPointerDown={down} onPointerUp={up} onPointerMove={move} onPointerCancel={up} onLostPointerCapture={up}
@@ -212,7 +212,7 @@ export default function Board({fen,onPlay,disabled=false,flip=false,last,hint,co
         {ghostPiece&&<ChessPieceSvg piece={symbol(ghostPiece.color,ghostPiece.type)}/>}
       </div>
     </div>
-    {show3d&&live!==true&&<span className="board-loading" role="status">{live===false?t("3D unavailable · 2D active","৩ডি চালু হয়নি · ২ডি চলছে"):t("Loading pieces…","ঘুঁটি লোড হচ্ছে…")}</span>}
+    {show3d&&live!==true&&<span className="board-loading" role="status" data-fallback={live===false}>{live===false?t("3D unavailable · 2D active","৩ডি চালু হয়নি · ২ডি চলছে"):t("Loading pieces…","ঘুঁটি লোড হচ্ছে…")}</span>}
     {promote&&<Modal title={t("Promote your pawn","বোড়েকে কী বানাবেন?")} onClose={()=>setPromote(null)}>
       <div className="promotion">{(rules?.promotions||choices).map(piece=><button key={piece} type="button"
         onClick={()=>{setPromote(null);commit(promote.from,promote.to,piece);}}>

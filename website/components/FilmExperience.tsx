@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Captions, Maximize2, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { flushSync } from "react-dom";
+import { ArrowUpRight, Captions, Maximize2, Pause, Play, Puzzle, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { PLAY, withBasePath } from "@/lib/config";
 import { chapterAt, filmClock, filmFiles, filmOrder, films, filmStudy, linkedFilm, type FilmId } from "@/lib/films";
 import { Modal } from "./Common";
@@ -15,11 +16,14 @@ type Launch = {
   muted: boolean;
   captions: string;
   paused: boolean;
+  attempted: boolean;
 };
 type Playback = "loading" | "playing" | "paused" | "ended" | "blocked" | "error";
-type PlaybackPreferences = Pick<Launch, "muted" | "captions" | "paused">;
+type PlaybackPreferences = Pick<Launch, "muted" | "captions" | "paused" | "attempted">;
 const FilmContext = createContext({
   selected: filmOrder[0] as FilmId,
+  interactive: false,
+  setInteractive: (_enabled: boolean) => {},
   selectFilm: (_id: FilmId) => {},
   openFilm: (_start = 0, _inline = false, _settings?: PlaybackPreferences) => {},
   closeFilm: () => {},
@@ -31,6 +35,7 @@ export const useFilm = () => useContext(FilmContext);
 export function FilmProvider({ children }: { children: React.ReactNode }) {
   const { bn } = usePreferences();
   const [selected, setSelected] = useState<FilmId>(filmOrder[0]);
+  const [interactive, changeInteractive] = useState(false);
   const [launch, setLaunch] = useState<Launch | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const sequence = useRef(0);
@@ -38,6 +43,7 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const sync = () => {
       setSelected(linkedFilm(location.search));
+      changeInteractive(new URLSearchParams(location.search).get("solve") === "1");
       setLaunch(null);
     };
     sync();
@@ -45,6 +51,13 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
+  const setInteractive = useCallback((enabled: boolean) => {
+    changeInteractive(enabled);
+    const url = new URL(location.href);
+    if (enabled) url.searchParams.set("solve", "1");
+    else url.searchParams.delete("solve");
+    history.replaceState(history.state, "", url);
+  }, []);
   const selectFilm = useCallback((id: FilmId) => {
     if (id === selected) return;
     setSelected(id);
@@ -59,7 +72,7 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
     if (!settings) trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setLaunch({
       start, portrait: matchMedia("(max-width: 767px)").matches, inline, id: ++sequence.current,
-      muted: settings?.muted ?? true, paused: settings?.paused ?? false,
+      muted: settings?.muted ?? true, paused: settings?.paused ?? false, attempted: settings?.attempted ?? false,
       captions: settings?.captions ?? (bn ? "bn" : "")
     });
   }, [bn]);
@@ -71,7 +84,7 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  return <FilmContext.Provider value={{ selected, selectFilm, openFilm, closeFilm, inlineLaunch: launch?.inline ? launch : null, isFilmOpen: !!launch }}>
+  return <FilmContext.Provider value={{ selected, selectFilm, interactive, setInteractive, openFilm, closeFilm, inlineLaunch: launch?.inline ? launch : null, isFilmOpen: !!launch }}>
     {children}
     {launch && !launch.inline && <FilmDialog key={launch.id} launch={launch}/>}
   </FilmContext.Provider>;
@@ -109,9 +122,44 @@ function Chapters({ time, seek }: { time?: number; seek: (at: number) => void })
   </div>;
 }
 
+function StudySwitch({ tryNow }: { tryNow?: () => void }) {
+  const { selected, interactive, setInteractive } = useFilm();
+  const { t } = usePreferences();
+  const stamp = filmClock(films[selected].decision);
+  return <div className="film-study-strip">
+    <button type="button" role="switch" aria-checked={interactive} onClick={() => setInteractive(!interactive)}>
+      <i aria-hidden="true"/>{t("Pause and solve", "থামিয়ে সমাধান করুন")}
+    </button>
+    {tryNow ? <button type="button" className="try-position" onClick={tryNow}><Puzzle size={15}/>{t("Try the position", "চাল দিন")}</button>
+      : <span><span className="mono">{stamp}</span> <span>{t("Play before the reveal", "উত্তর দেখার আগে নিজেই খেলুন")}</span></span>}
+  </div>;
+}
+
+// Keep the film mounted even if the optional study chunk is slow or unavailable.
+function FilmBreak({ time, resume }: { time: number; resume: () => void }) {
+  const { selected } = useFilm();
+  const { t } = usePreferences();
+  const [Board, setBoard] = useState<typeof import("./FilmPuzzle").default | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (failed) return;
+    let live = true;
+    import("./FilmPuzzle").then(module => {
+      if (live) setBoard(() => module.default);
+    }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [failed]);
+  if (Board) return <Board id={selected} time={time} resume={resume}/>;
+  return <div className="film-break-loading">
+    <p role="status">{failed ? t("The board could not load.", "বোর্ড লোড হয়নি।") : t("Preparing the board…", "বোর্ড প্রস্তুত হচ্ছে…")}</p>
+    {failed && <button type="button" onClick={() => setFailed(false)}>{t("Retry board", "আবার চেষ্টা করুন")}</button>}
+    <button type="button" onClick={resume}>{t("Continue film", "ভিডিও চালান")}</button>
+  </div>;
+}
+
 function FilmPlayer({ launch }: { launch: Launch }) {
   const { t } = usePreferences();
-  const { selected, closeFilm, openFilm } = useFilm();
+  const { selected, closeFilm, openFilm, interactive } = useFilm();
   const film = films[selected];
   const files = filmFiles(selected, launch.portrait);
   const src = withBasePath(files.movie);
@@ -120,15 +168,19 @@ function FilmPlayer({ launch }: { launch: Launch }) {
   const attempt = useRef(0);
   const requestedStart = useRef(launch.start);
   const shouldStart = useRef(!launch.paused);
+  const attempted = useRef(launch.attempted);
+  const [solving, setSolving] = useState(false);
   const [status, setStatus] = useState<Playback>("loading");
   const [slow, setSlow] = useState(false);
   const [time, setTime] = useState(launch.start);
   const [muted, setMuted] = useState(launch.muted);
   const [captions, setCaptions] = useState(launch.captions);
+  const preferredTrack = useRef(launch.captions);
   const active = chapterAt(film, time);
 
   function chooseCaptions(code: string) {
     if (!video.current) return;
+    preferredTrack.current = code;
     for (const track of Array.from(video.current.textTracks)) {
       track.mode = track.language === code ? "showing" : "disabled";
     }
@@ -144,10 +196,13 @@ function FilmPlayer({ launch }: { launch: Launch }) {
       const visible = Array.from(node.textTracks).filter(track => track.mode === "showing");
       if (visible.length > 1) {
         // A browser may also auto-select its preferred language as tracks load.
-        chooseCaptions(launch.captions || visible[0].language);
+        chooseCaptions(preferredTrack.current || visible[0].language);
         return;
       }
-      setCaptions(visible[0]?.language ?? "");
+      if (node.readyState >= 1) {
+        preferredTrack.current = visible[0]?.language ?? "";
+        setCaptions(preferredTrack.current);
+      }
     };
     const hide = () => { if (document.hidden) node.pause(); };
     const observer = new IntersectionObserver(entries => {
@@ -200,8 +255,8 @@ function FilmPlayer({ launch }: { launch: Launch }) {
   function ready() {
     const node = video.current;
     if (!node) return;
-    // Apply after native track selection so Chrome cannot start both tracks.
-    chooseCaptions(launch.captions);
+    // Preserve choices made while the movie downloaded or was being retried.
+    chooseCaptions(preferredTrack.current);
     node.currentTime = requestedStart.current;
     if (!shouldStart.current) { setStatus("paused"); return; }
     // A cached movie can become ready before the parent dialog is laid out.
@@ -224,6 +279,39 @@ function FilmPlayer({ launch }: { launch: Launch }) {
     }
     setMuted(node.muted || node.volume === 0);
   }
+  function takeOver(automatic: boolean) {
+    const node = video.current;
+    if (!node || node.error || node.readyState < 1 || solving) return;
+    attempted.current = true;
+    attempt.current++;
+    node.pause();
+    if (document.fullscreenElement === node) void document.exitFullscreen().catch(() => {});
+    if (document.pictureInPictureElement === node) void document.exitPictureInPicture().catch(() => {});
+    // Native timeupdate is coarse. Rewind to the edit point, without remounting
+    // the media element or losing its downloaded ranges and track selection.
+    if (automatic || node.ended) node.currentTime = film.decision;
+    setTime(node.currentTime);
+    setStatus("paused");
+    setSolving(true);
+  }
+  function clockTick(node: HTMLVideoElement) {
+    const at = node.currentTime;
+    setTime(at);
+    if (solving || node.seeking) return;
+    if (at < film.decision - 0.05) attempted.current = false;
+    // Scrubbing or selecting a later chapter is an explicit request to skip.
+    if (interactive && !attempted.current && !node.paused && at >= film.decision && at < film.reveal) takeOver(true);
+  }
+  function resume() {
+    const node = video.current;
+    if (!node) return;
+    // Restore layout within the gesture so sound-on playback works on mobile.
+    flushSync(() => setSolving(false));
+    node.focus({ preventScroll: true });
+    const rect = node.getBoundingClientRect();
+    if (rect.top < 64 || rect.bottom > innerHeight) node.scrollIntoView({ block: "center", behavior: "instant" });
+    void play();
+  }
   function seek(at: number) {
     const node = video.current!;
     const rect = node.getBoundingClientRect();
@@ -239,15 +327,20 @@ function FilmPlayer({ launch }: { launch: Launch }) {
   const needsHelp = status === "error" || (status === "loading" && slow);
 
   return <div className={"film-player" + (launch.inline ? " is-inline" : "")} data-playback={status}>
-    <div className={"film-screen" + (launch.portrait ? " is-portrait" : "")}>
+    {!solving && <StudySwitch tryNow={time >= film.decision && !needsHelp ? () => takeOver(false) : undefined}/>}
+    <div className={"film-screen" + (launch.portrait ? " is-portrait" : "")} hidden={solving}>
       <video ref={video} controls muted={muted} playsInline preload="auto" src={src}
         poster={withBasePath(files.poster)} aria-label={t(...film.title)}
         onLoadedMetadata={ready} onError={() => setStatus("error")}
-        onPlaying={() => { setStatus("playing"); setSlow(false); }}
+        onPlaying={event => {
+          if (solving) { event.currentTarget.pause(); return; }
+          setStatus("playing"); setSlow(false); clockTick(event.currentTarget);
+        }}
         onWaiting={event => { if (!event.currentTarget.paused) setStatus("loading"); }}
         onVolumeChange={event => setMuted(event.currentTarget.muted || event.currentTarget.volume === 0)}
         onPause={() => setStatus(current => current === "playing" || current === "loading" ? "paused" : current)}
-        onEnded={() => setStatus("ended")} onTimeUpdate={event => setTime(event.currentTarget.currentTime)}>
+        onEnded={() => setStatus("ended")} onTimeUpdate={event => clockTick(event.currentTarget)}
+        onSeeked={event => clockTick(event.currentTarget)}>
         <track kind="captions" label="English" srcLang="en" src={withBasePath(files.captions + "-en.vtt")}/>
         <track kind="captions" label="বাংলা" srcLang="bn" src={withBasePath(files.captions + "-bn.vtt")}/>
         {t("This browser cannot play the film.", "এই ব্রাউজারে ভিডিও চালানো যাচ্ছে না।")}
@@ -257,6 +350,7 @@ function FilmPlayer({ launch }: { launch: Launch }) {
         {t("Play this position", "এই পজিশন খেলুন")}<ArrowUpRight size={19}/>
       </a>}
     </div>
+    {solving ? <FilmBreak time={time} resume={resume}/> : <>
     <div className="film-transport">
       <button type="button" className="film-play-toggle" onClick={toggle} aria-label={action}>
         {status === "playing" ? <Pause size={17}/> : status === "ended" || status === "error" ? <RotateCcw size={17}/> : <Play size={17}/>}
@@ -272,7 +366,7 @@ function FilmPlayer({ launch }: { launch: Launch }) {
         </button>
         {launch.inline && <>
           <button type="button" onClick={() => openFilm(video.current?.currentTime ?? time, false, {
-            muted, captions, paused: video.current?.paused ?? true
+            muted, captions, paused: video.current?.paused ?? true, attempted: attempted.current
           })} aria-label={t("Open cinema view", "বড় পর্দায় দেখুন")}><Maximize2 size={17}/></button>
           <button type="button" onClick={closeFilm} aria-label={t("Back to film cover", "ভিডিওর প্রচ্ছদে ফিরুন")}><X size={18}/></button>
         </>}
@@ -286,6 +380,7 @@ function FilmPlayer({ launch }: { launch: Launch }) {
     </div>
     <Chapters time={time} seek={seek}/>
     {!launch.inline && <a className="film-dialog-study" href={PLAY + filmStudy(selected)}>{t("Play this position", "এই পজিশন খেলুন")}<ArrowUpRight size={17}/></a>}
+    </>}
   </div>;
 }
 
@@ -318,6 +413,7 @@ export default function FilmPanel() {
         </button>)}
       </div>
       {inlineLaunch ? <FilmPlayer key={inlineLaunch.id} launch={inlineLaunch}/> : <>
+        <StudySwitch/>
         <button type="button" key={selected} className={"film-cover film-" + selected} onClick={() => watch()}
           aria-label={t("Watch", "দেখুন") + " " + t(...film.title) + ", " + filmClock(film.seconds)}>
           <picture>

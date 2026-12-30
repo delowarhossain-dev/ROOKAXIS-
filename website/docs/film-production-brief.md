@@ -6,6 +6,19 @@ See the [production source and shot list](../scripts/art/cinema/SPEC.md) for the
 
 In **The vanishing pawn** the camera follows the fifth rank from a rook to a king. Black advances a pawn two squares. A ghost marks the square it crossed, and a plume of particles traces the pawn captured on a different square. The study, game film and ChessMind explanation share the position after Black’s move, including the one-turn en passant right.
 
+## Optional interactive screenings
+
+Each film has a question frame and a reveal. **Pause and solve** opens a legal board in the player after the question. Playback stays uninterrupted by default. Add `&solve=1` after the film ID in a link to enable the pause for that screening.
+
+| Film ID | Pause (s) | First answer frame (s) | Decision |
+| --- | ---: | ---: | --- |
+| `queen` | 26.60 | 28.00 | Recover from the queen capture |
+| `fourth` | 4.70 | 5.98 | Choose the promotion |
+| `square` | 1.60 | 3.00 | Force the only reply |
+| `passing` | 13.40 | 15.40 | Use the one-turn capture right |
+
+The video stays mounted while the board is active. Viewers can resume before finishing a puzzle, and the board has a retry and a way back to the film if its script fails to download. Position, reply and progress handling are shared with Training.
+
 The original direction below provides the criteria for further editions.
 
 ## Narrative and deliverables

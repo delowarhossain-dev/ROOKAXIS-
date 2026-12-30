@@ -112,7 +112,9 @@ Open `/play/?board=studio` for the cinematic board. Use board settings to switch
 | A queen for a square · 22 s | `/?film=square#film` | `/play/?mode=training&n=5&board=studio` |
 | The vanishing pawn · 46 s | `/?film=passing#film` | `/play/?mode=training&n=6&board=studio` |
 
-Each study has hints, replies, replay and a link back to its film. Finish a study to examine the line in review. The separate “My mistakes” queue at `/play/?mode=training&n=2` takes legal alternatives saved from completed game reviews and stores progress on the device.
+Enable **Pause and solve** before or during a film, or open [The vanishing pawn in interactive mode](https://delowarhossain-dev.github.io/ROOKAXIS-/?film=passing&solve=1#film). The player stops before the answer. Play on the board, switch to Studio 3D, or choose **Continue film** at any time. The original video keeps its position, sound and captions. Skipping past the answer leaves playback uninterrupted. **Try the position** opens the board manually. Replaying the question re-enables the automatic pause.
+
+The in-film board and **Training → Film studies** share hints, forced replies and progress on this device. Solving a position without hints or mistakes earns a checkmark. **Start over** gives you a fresh attempt. Complete a study in Training to examine the full line in Analysis. The separate “My mistakes” queue at `/play/?mode=training&n=2` takes legal alternatives saved from completed game reviews and stores progress on the device.
 
 After playing, choose **Review & classify moves**, then **Review game** in Analysis. Finished games also offer **Analyse game**. You can import a PGN instead. Review runs the local Stockfish engine with up to depth 15 and 650 ms per search, comparing two candidates and using a root-restricted search when the played move is outside those candidates. A progress bar, Stop action and partial results are available. Classification runs in the study workspace, including for previously completed online games.
 

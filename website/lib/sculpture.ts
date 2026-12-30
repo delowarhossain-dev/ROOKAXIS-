@@ -4,10 +4,23 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { withBasePath } from "./config";
 
 const cache = new Map<string,Promise<THREE.Group>>();
+async function pieceTemplate(piece:string) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const url = withBasePath("/studio/"+piece+".glb");
+  try {
+    return (await loader.loadAsync(url)).scene;
+  } catch (error) {
+    // A temporary error on a single mesh should not knock the whole set back
+    // to Classic. All users of the piece share this one bounded retry.
+    const status = (error as {response?:Response} | null)?.response?.status;
+    if (!status || ![408, 500, 502, 503, 504].includes(status)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return (await loader.loadAsync(url)).scene;
+  }
+}
 export async function loadPiece(piece:string) {
   if(!cache.has(piece)) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const pending = loader.loadAsync(withBasePath("/studio/"+piece+".glb")).then(model=>model.scene).catch(error=>{
+    const pending = pieceTemplate(piece).catch(error=>{
       cache.delete(piece);
       throw error;
     });

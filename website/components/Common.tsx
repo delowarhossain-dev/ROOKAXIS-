@@ -54,7 +54,7 @@ export function Modal({title,onClose,children,media=false}:{title:string;onClose
     return () => {node.close();document.documentElement.style.overflow=lastStyle;};
   },[]);
   return <dialog aria-labelledby={titleId} className={"modal"+(media?" film-modal":"")} ref={ref}
-    onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
+    onCancel={event=>{event.preventDefault();event.stopPropagation();onClose();}} onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
     <div>
       <div className="modal-head"><h2 id={titleId}>{title}</h2>
         <button type="button" className="circle" onClick={onClose} aria-label={t("Close","বন্ধ করুন")}><X size={20}/></button>

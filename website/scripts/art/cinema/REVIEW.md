@@ -24,6 +24,8 @@ These three original films have 30 fps wide and portrait edits. They run 158 sec
 
 The exported site was tested under the GitHub Pages base path using installed Chrome. The desktop and touch projects exercised media loading, byte ranges, a deliberately failed request, retry, English and Bengali captions, audio opt-in, native playback, chapter seeking, cinema mode, Escape, the final study link and the route back. Additional checks at 320, 390, 768 and 1366 CSS pixels covered offscreen pausing, layout, responsive source selection and replay. A second pass confirmed the Bengali dialog shows only one track.
 
+Interactive screening checks cover the four legal solutions, deferred video metadata, skipping a question, replay, progressive hints, nested promotion dialogs, stalemate, shared Training progress, resuming on the original video and a failed board script. Separate WebGL runs injected a single 503, a persistent 503 and a permanent 404 on the rook model. A single retry recovered the first case. Classic remained playable in the other two.
+
 To repeat the browser tests after a website build use `npm run test:browser` with the same `NEXT_PUBLIC_BASE_PATH`. Set `PLAYWRIGHT_CHANNEL=chrome` for a local Chrome build with H.264 and AAC support. Browser builds without those codecs still verify loading, file serving, failure recovery UI and study navigation, and skip decoder-dependent checks.
 
 Phone and tablet checks used browser emulation. Physical-device battery measurements, calibrated listening, real mobile network conditions and independent creative approval remain outside these results. The online game and server-backed study scenes require the corresponding services. The film does not establish deployment of those services on static hosting.

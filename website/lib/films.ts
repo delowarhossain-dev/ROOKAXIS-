@@ -8,6 +8,9 @@ export type Film = {
   summary: Copy;
   seconds: number;
   lesson: number;
+  // Pause after the question is readable and before the first answer frame.
+  decision: number;
+  reveal: number;
   chapters: Chapter[];
 };
 
@@ -15,7 +18,7 @@ export const films: Record<FilmId, Film> = {
   queen: {
     title: ["The price of a queen", "এক মন্ত্রীর দাম"],
     summary: ["Black has taken your queen. You have two moves to finish the game.", "কালো আপনার মন্ত্রী নিয়েছে। দুই চালে মাত করতে পারবেন?"],
-    seconds: 84, lesson: 3,
+    seconds: 84, lesson: 3, decision: 26.6, reveal: 28,
     chapters: [
       { at: 0, label: ["The trap", "ফাঁদ"] },
       { at: 15.7, label: ["The offer", "মন্ত্রী ত্যাগ"] },
@@ -34,7 +37,7 @@ export const films: Record<FilmId, Film> = {
   fourth: {
     title: ["The fourth choice", "চতুর্থ পছন্দ"],
     summary: ["A pawn reaches the last rank. Three promotions draw. Which one wins?", "বোড়ে পৌঁছেছে শেষ সারিতে। তিনটি পছন্দে ড্র। কোনটিতে জয়?"],
-    seconds: 28, lesson: 4,
+    seconds: 28, lesson: 4, decision: 4.7, reveal: 5.98,
     chapters: [
       { at: 0, label: ["The pawn", "বোড়ে"] },
       { at: 3.6, label: ["Four choices", "চারটি পছন্দ"] },
@@ -45,7 +48,7 @@ export const films: Record<FilmId, Film> = {
   square: {
     title: ["A queen for a square", "একটি ঘরের জন্য মন্ত্রী"],
     summary: ["One forced reply. Can you seal the king’s last escape?", "একমাত্র বৈধ জবাব। রাজার পালানোর শেষ পথটি কীভাবে বন্ধ করবেন?"],
-    seconds: 22, lesson: 5,
+    seconds: 22, lesson: 5, decision: 1.6, reveal: 3,
     chapters: [
       { at: 0, label: ["The position", "অবস্থান"] },
       { at: 3, label: ["The sacrifice", "আত্মত্যাগ"] },
@@ -55,7 +58,7 @@ export const films: Record<FilmId, Film> = {
   passing: {
     title: ["The vanishing pawn", "অদৃশ্য বোড়ে"],
     summary: ["Black just played d7–d5. Two pawns block your rook. Can you clear both squares in one move?", "কালো এইমাত্র d7 থেকে d5 খেলেছে। দুই বোড়ে আপনার নৌকার পথ আটকে রেখেছে। এক চালেই কি দুটো ঘর খালি করতে পারবেন?"],
-    seconds: 46, lesson: 6,
+    seconds: 46, lesson: 6, decision: 13.4, reveal: 15.4,
     chapters: [
       { at: 0, label: ["The fifth rank", "পঞ্চম সারি"] },
       { at: 7.8, label: ["Two squares", "দুই ঘর"] },
