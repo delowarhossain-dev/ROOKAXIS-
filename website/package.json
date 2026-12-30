@@ -51,6 +51,6 @@
     "@types/ws": "^8.18.2",
     "stockfish": "^19.0.2",
     "tsx": "^4.23.16",
-    "typescript": "^5.6.0"
+    "typescript": "^7.1.2"
   }
 }
