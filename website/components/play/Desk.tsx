@@ -4,7 +4,7 @@ import { ArrowUpRight, BookOpen, BrainCircuit, ChartNoAxesCombined, Check, Gamep
 import { motion, useReducedMotion } from "motion/react";
 import { PLAY } from "@/lib/config";
 import { readStore, writeStore } from "@/lib/storage";
-import type { RecordGame } from "@/lib/match";
+import { asGame, localResult, type RecordGame } from "@/lib/match";
 import { Modal } from "../Common";
 import { usePreferences } from "../Preferences";
 import { DeskContext, defaultStyle, modes, type Mode, type ReviewState, type Style } from "./DeskContext";
@@ -56,6 +56,7 @@ export default function Desk(){
   const [settings,show]=useState(false);
   const [message,notice]=useState("");
   const [study,setStudy]=useState<ReviewState>();
+  const [retryPosition,selectRetry]=useState<string>();
   const [roomLocked,protect]=useState(false);
   const [accountGame,setAccountGame]=useState<string|null>(null);
   const finishedAccountGame=useRef<string|null>(null);
@@ -100,6 +101,7 @@ export default function Desk(){
     function back(){
       const next=locationMode();
       if(locked&&next.mode!=="online"){history.forward();notice(blocked);return;}
+      selectRetry(undefined);
       change(next.mode);pick(next.n);
     }
     window.addEventListener("popstate",back);
@@ -137,7 +139,8 @@ export default function Desk(){
   },[message]);
   const navigate=useCallback((dest:Mode,n=0)=>{
     if(locked&&dest!=="online"){notice(blocked);return;}
-    if(dest===mode&&(n===number||(!n&&dest!=="training")))return;
+    if(dest===mode&&(n===number||(!n&&dest!=="training"&&dest!=="library")))return;
+    selectRetry(undefined);
     change(dest);pick(n);cue("switch");
     const url=PLAY+"?mode="+dest+(n?"&n="+n:"");
     if(dest===mode)history.replaceState(history.state,"",url);
@@ -146,11 +149,19 @@ export default function Desk(){
   },[mode,number,cue,locked,blocked]);
   const look=(game:RecordGame,at=game.moves.length)=>{
     if(locked)return;
-    navigate("analysis");
-    setStudy({game,at});
+    try {
+      if(!Number.isInteger(at)||at<0||at>game.moves.length)throw Error("Invalid position");
+      const checked=localResult(asGame(game));
+      navigate("analysis");
+      setStudy({game:checked,at,flip:game.kind!=="local"&&game.side==="b"});
+    } catch {notice(t("Unable to load this game.","খেলাটি খোলা যায়নি।"));}
+  };
+  const train=(key?:string)=>{
+    if(locked)return;
+    navigate("training",2);selectRetry(key);
   };
   const edit=(value:Style)=>{set(value);writeStore("style",value);cue("switch");};
-  const value={mode,style,navigate,look,settings:()=>show(true),toggle3d:()=>edit({...style,show3d:!style.show3d}),notice,protect,releaseFinishedGame};
+  const value={mode,style,navigate,look,train,retryPosition,settings:()=>show(true),toggle3d:()=>edit({...style,show3d:!style.show3d}),notice,protect,releaseFinishedGame};
   return <DeskContext.Provider value={value}>
     <main id="main" className="play-desk">
       <div className="desk-wrap">
@@ -169,7 +180,7 @@ export default function Desk(){
         {!initialized?<div className="desk-skeleton" role="status">{t("Preparing the board…","বোর্ড তৈরি হচ্ছে…")}</div>:
           <motion.div className={"desk-body mode-"+mode} key={mode} initial={reduced?false:{opacity:.7,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.34,ease:[.22,.8,.2,1]}}>
             {mode==="lobby"?<Lobby/>:mode==="coach"?<ChessMind key={number} number={number} fromReview={number===1?study:undefined}/>:mode==="variants"?<Variants/>:mode==="tournaments"?<Tournaments/>:mode==="studies"?<Studies/>:mode==="training"?<Training number={number}/>:mode==="computer"?<PlayGame/>:mode==="online"?<PlatformOnline/>:mode==="analysis"?<Review initial={study} remember={setStudy}/>:
-              mode==="library"?<Library/>:<Practice kind={mode} number={number}/>}
+              mode==="library"?<Library showInsights={number===1}/>:<Practice kind={mode} number={number}/>}
           </motion.div>}
         <div className="desk-footer"><span>{t("For study and casual play. Keep engines off during live games.","অনুশীলন আর বন্ধুত্বপূর্ণ খেলার জন্য। লাইভ খেলায় ইঞ্জিন বন্ধ রাখুন।")}</span>
           <button onClick={()=>show(true)}>{t("Board & keyboard","বোর্ড ও কিবোর্ড")}<ArrowUpRight size={13}/></button></div>

@@ -16,6 +16,7 @@ export type MoveGrade = {
   /** Loss of expected score, in percentage points, from the mover's view. */
   loss: number; accuracy: number; before: Variation; played: Variation;
   best: string; alternative: string; depth: number; offered: number;
+  runnerUp?: Variation;
   reason: "forced" | "sacrifice" | "missed-mate" | "allows-mate" | "best" | "loss";
 };
 export type ReviewUpdate = { rows: Variation[]; grades: MoveGrade[] };
@@ -44,9 +45,14 @@ export function materialOffered(move: Move): number {
 }
 
 export function gradeMove(move: Move, lines: Variation[], played: Variation, ply: number): MoveGrade {
+  return gradeDecision(move, lines, played, ply, new Chess(move.before).moves().length === 1, materialOffered(move));
+}
+
+/** Use the same scoring rules for live searches and stored engine evidence. */
+export function gradeDecision(move: Pick<Move, "lan" | "san" | "color">, lines: Variation[], played: Variation,
+  ply: number, forced: boolean, offered: number): MoveGrade {
   const before = lines[0];
   if (!before || !Number.isFinite(before.cp) || !Number.isFinite(played.cp)) throw Error("Missing evaluation");
-  const position = new Chess(move.before);
   const best = before.moves[0] || move.lan;
   const alternative = lines.find(line => line.moves[0] && line.moves[0] !== move.lan)?.moves[0] || "";
   const isBest = best === move.lan;
@@ -63,7 +69,6 @@ export function gradeMove(move: Move, lines: Variation[], played: Variation, ply
   let reason: MoveGrade["reason"] = isBest ? "best" : "loss";
   if (winningMate && !keepsMate && !isBest) { quality = loss > 20 ? "blunder" : "mistake"; reason = "missed-mate"; }
   if (allowsMate) { quality = "blunder"; reason = "allows-mate"; }
-  const offered = materialOffered(move);
   const runnerUp = lines.find(line => line.moves[0] !== best);
   const gap = runnerUp ? expectedScore(before.cp, move.color) - expectedScore(runnerUp.cp, move.color) : 0;
   // Conservative, public Rookaxis heuristic. Never infer brilliance merely
@@ -72,9 +77,9 @@ export function gradeMove(move: Move, lines: Variation[], played: Variation, ply
       expectedScore(played.cp, move.color) >= .45 && gap >= .05 && runnerUp && Math.min(before.depth, runnerUp.depth) >= 12) {
     quality = "brilliant"; reason = "sacrifice";
   }
-  if (position.moves().length === 1) { quality = "forced"; reason = "forced"; }
+  if (forced) { quality = "forced"; reason = "forced"; }
   return { ply, color: move.color, san: move.san, uci: move.lan, quality, loss, accuracy: 100 * Math.exp(-loss / 25),
-    before, played, best, alternative, depth: Math.min(before.depth, played.depth), offered, reason };
+    before, played, best, alternative, runnerUp, depth: Math.min(before.depth, played.depth), offered, reason };
 }
 
 export function reviewSummary(grades: MoveGrade[], color: Color) {

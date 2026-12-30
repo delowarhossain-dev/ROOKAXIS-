@@ -127,6 +127,14 @@ Move labels are Rookaxis study heuristics, not Chess.com's proprietary classific
 
 Per-side move accuracy averages `100 × exp(-loss / 25)` over eligible moves. An empty eligible set displays a dash. Scores are shown from White's view. These metrics are for study; they are neither Elo ratings nor calibrated win probabilities. Deeper analysis can change labels, and the sacrifice heuristic does not replace a complete human explanation. The review panel discloses these rules in English and Bengali.
 
+### Saved reports and Insights
+
+Once a review finishes, **Save report** keeps an imported game with its analysis. Games already in the Library get their completed report automatically. Stopping a new review leaves the previous complete report in place. Select the grade next to the board to read the explanation.
+
+Open **Library → Insights** at `/play/?mode=library&n=1`. “My games” includes decisions from finished computer and online games where your side is known. White and Black include imported studies and local games too. The chart shows individual moves for one game and per-game accuracy for multiple games. The headline averages all eligible decisions. At ten games you can compare the latest five against the preceding five. Select a mistake to reopen the precise move or choose **Practise** to start one move earlier.
+
+Reports stay in this browser. The library keeps up to 100 games and prioritises the newest 24 complete reports within a 480,000-character budget, subject to available storage. Report evidence includes scores and up to five plies of the top continuation. Older reports can be regenerated. Deleting a saved game removes its report. Positions explicitly sent to Training have their own history.
+
 ## Configuration
 
 Set public variables **before `npm run build`**; Next.js embeds them in the exported application. The preview server also needs `NEXT_PUBLIC_BASE_PATH` when the build uses a prefix.

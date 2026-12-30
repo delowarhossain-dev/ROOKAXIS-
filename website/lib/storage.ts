@@ -1,5 +1,7 @@
 import { DEFAULT_POSITION, type Result } from "./chess";
 import { asGame, clocks, localResult, type RecordGame, type Match, type Clock } from "./match";
+import type { ReviewUpdate } from "./review";
+import { captureReview, restoreReview, validReview, type LibraryGame } from "./saved-review";
 import { openings, puzzles } from "./study";
 
 const prefix="rookaxis.desk.";
@@ -31,7 +33,7 @@ function validRecord(value:unknown):value is RecordGame{
     typeof r.start==="string"&&r.start.length<200&&Array.isArray(r.moves)&&r.moves.length<=1500&&
     r.moves.every(m=>typeof m==="string"&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))&&
     typeof r.white==="string"&&r.white.length<=200&&typeof r.black==="string"&&r.black.length<=200&&
-    Number.isFinite(r.date)&&["bot","local","online","study"].includes(r.kind)&&
+    Number.isFinite(r.date)&&Math.abs(r.date)<=8.64e15&&["bot","local","online","study"].includes(r.kind)&&
     (r.side===undefined||r.side==="w"||r.side==="b")&&validResult(r.ended);
 }
 function validClock(clock:Clock){
@@ -51,18 +53,87 @@ export function savedMatch():Match|null{
     return {...match,...localResult(match)};
   }catch{return null;}
 }
-export function readArchive():RecordGame[]{
-  const items=readStore<unknown>("games",[]);
-  return Array.isArray(items)?items.filter(validRecord).slice(0,100):[];
+export const REPORT_LIMIT = 24;
+const reportBudget = 480_000;
+const sameGame = (a: RecordGame, b: RecordGame) => a.id === b.id && a.start === b.start &&
+  a.moves.length === b.moves.length && a.moves.every((m, i) => m === b.moves[i]);
+
+export function readLibrary(): LibraryGame[] {
+  const items = readStore<unknown>("games", []);
+  if (!Array.isArray(items)) return [];
+  const games: LibraryGame[] = [];
+  const ids = new Set<string>();
+  for (const item of items) {
+    if (!validRecord(item) || ids.has(item.id)) continue;
+    const game: LibraryGame = asGame(item);
+    const report = (item as LibraryGame).report;
+    if (validReview(game, report)) game.report = report;
+    games.push(game);
+    ids.add(game.id);
+    if (games.length === 100) break;
+  }
+  return games;
 }
-export function saveGame(item:RecordGame){
-  if(!validRecord(item))return false;
-  const games=[asGame(item),...readArchive().filter(g=>g.id!==item.id)].slice(0,100);
-  return writeStore("games",games);
+
+export function readArchive(): RecordGame[] {
+  return readLibrary().map(asGame);
 }
-export function removeGame(id:string){
-  return writeStore("games",readArchive().filter(g=>g.id!==id));
+
+export function openSavedGame(item: RecordGame) {
+  const game = readLibrary().find(g => sameGame(item, g));
+  return { saved: !!game, result: game?.report && restoreReview(item, game.report) };
 }
+
+// Keep game and report together so deletion and replacement are atomic.
+// If space runs low, optional reports yield to new games. A failed review
+// refresh leaves the previous archive (including its completed report) intact.
+function writeLibrary(games: LibraryGame[], refresh?: LibraryGame) {
+  const newest = games.filter(g => g.report).sort((a, b) =>
+    a === refresh ? -1 : b === refresh ? 1 : b.report!.saved - a.report!.saved);
+  let used = 0;
+  const kept: LibraryGame[] = [];
+  for (const item of newest) {
+    const size = JSON.stringify(item.report).length;
+    if (kept.length < REPORT_LIMIT && size + used <= reportBudget) {
+      kept.push(item);
+      used += size;
+    } else delete item.report;
+  }
+  if (refresh && !refresh.report) return false;
+  while (!writeStore("games", games)) {
+    if (refresh || !kept.length) return false;
+    delete kept.pop()!.report;
+  }
+  return true;
+}
+
+export function saveGame(item: RecordGame) {
+  if (!validRecord(item)) return false;
+  const games = readLibrary();
+  const existing = games.find(g => sameGame(g, item));
+  const next: LibraryGame = asGame(item);
+  if (existing?.report) next.report = existing.report;
+  return writeLibrary([next, ...games.filter(g => g.id !== item.id)].slice(0, 100));
+}
+
+export function saveReview(item: RecordGame, result: ReviewUpdate): "saved" | "unsaved" | "failed" {
+  const games = readLibrary();
+  const match = games.find(g => sameGame(g, item));
+  if (!match) return "unsaved";
+  const report = captureReview(item, result);
+  if (!report) return "failed";
+  match.report = report;
+  return writeLibrary(games, match) ? "saved" : "failed";
+}
+
+export function removeGame(id: string) {
+  if (!writeLibrary(readLibrary().filter(g => g.id !== id))) return false;
+  // Do not resurrect a deleted result on the next visit to Play.
+  const last = readStore<Match | null>("match", null);
+  if (last?.id === id && last.ended) writeStore("match", null);
+  return true;
+}
+
 export type Progress={puzzles:number[];perfect:number[];openings:string[];days:number[]};
 export function progress():Progress{
   const p=readStore<Partial<Progress>|null>("progress",{});

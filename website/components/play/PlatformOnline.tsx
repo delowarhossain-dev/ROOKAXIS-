@@ -82,7 +82,7 @@ export default function PlatformOnline(){
   const lastTurn=last?{from:last.slice(0,2) as Square,to:last.slice(2,4) as Square}:undefined;
   const elapsed=game&&!game.paused&&!game.result&&connection==='connected'?Math.max(0,performance.now()-received.current):0;
   const clock=(side:'w'|'b')=>formatClock(Math.max(0,(side==='w'?game?.whiteMs??0:game?.blackMs??0)-(game?.turn===side?elapsed:0)));
-  const completed:RecordGame|null=game?.result?{id:gameId,kind:'online',start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),white:game.whiteId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),ended:{winner:game.result.winner,reason:'record'}}:null;
+  const completed:RecordGame|null=game?.result?{id:gameId,kind:'online',side:game.whiteId===session?.user.id?'w':game.blackId===session?.user.id?'b':undefined,start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),white:game.whiteId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),ended:{winner:game.result.winner,reason:'record'}}:null;
   const endReasons:Record<string,string>={
     checkmate:t('Checkmate','কিস্তিমাত'),resignation:t('Resignation','হার মেনে নিয়েছেন'),agreement:t('By agreement','সম্মতিতে ড্র'),
     timeout:t('Time expired','সময় শেষ'),'timeout-insufficient-material':t('Time expired · insufficient material','সময় শেষ · মাত করার মতো ঘুঁটি নেই'),

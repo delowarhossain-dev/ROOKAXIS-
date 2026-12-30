@@ -32,7 +32,7 @@ export default function GameReport({grades,history,at,jump,running}:{grades:Move
       <button type="button" disabled={!previous} aria-label={t("Previous key moment","আগের গুরুত্বপূর্ণ চাল")} onClick={()=>previous&&jump(previous.ply)}><ChevronLeft size={18}/></button>
       <button type="button" disabled={!next} aria-label={t("Next key moment","পরের গুরুত্বপূর্ণ চাল")} onClick={()=>next&&jump(next.ply)}><ChevronRight size={18}/></button>
     </div>
-    {selected?<article className={"move-insight quality-"+selected.quality} key={selected.ply}>
+    {selected?<article id="review-move" tabIndex={-1} className={"move-insight quality-"+selected.quality} key={selected.ply}>
       <div><strong lang="en">{history[at-1]?.before.split(" ")[5]}{selected.color==="w"?".":"…"} {selected.san}</strong><QualityBadge grade={selected}/></div>
       <p>{selected.reason==="sacrifice"?t("The engine’s top move offers material while preserving the position. A rare sacrifice worth studying.","ঘুঁটি উৎসর্গ করেও পজিশন ঠিক রাখছে ইঞ্জিনের সেরা চালটি। এই আত্মত্যাগটি দেখুন।"):
         selected.reason==="forced"?t("There is only one legal move in this position. It is excluded from accuracy.","এই পজিশনে কেবল একটি বৈধ চাল আছে। এটি accuracy-তে গণনা হয় না।"):

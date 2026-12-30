@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Chess, importGame } from "../lib/chess";
+import { gradeMove } from "../lib/review";
+import { captureReview } from "../lib/saved-review";
+import type { RecordGame } from "../lib/match";
+
+test.use({ reducedMotion: "reduce" });
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("rookaxis.desk.style", JSON.stringify({
+    theme: "sage", show3d: false, coordinates: true
+  })));
+});
+const errorsFor = (page: Page) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  return errors;
+};
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("rookaxis.desk.games") || "[]"));
+
+test("a complete Stockfish report survives reload and cancellation, and sends a particular miss to Training", async ({ page }) => {
+  test.setTimeout(70000);
+  const errors = errorsFor(page);
+  await page.goto("play/?mode=analysis");
+  await button(page, "Import").click();
+  await page.locator("#notation").fill("1. f3 e5 2. g4 Qh4#");
+  await button(page, "Open position").click();
+  await button(page, "Review game").click();
+  await expect(button(page, "Save report")).toBeVisible({ timeout: 35000 });
+  expect(await saved(page)).toEqual([]);
+  await button(page, "Save report").click();
+  await expect(page.locator(".report-store")).toContainText("Saved report");
+  const archive = await saved(page);
+  expect(archive[0].report.turns).toHaveLength(4);
+  const accuracy = await page.locator(".report-accuracy").innerText();
+  await button(page, "Insights").click();
+  await expect(page.locator(".insights header")).toContainText("1 game · 2 decisions");
+  await page.reload();
+  await expect(button(page, "White")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".trend")).toHaveCount(1);
+  await expect(page.locator(".trend-jump")).toContainText("2. g4");
+  const seek = page.getByRole("slider", { name: "Select reviewed move" });
+  await seek.focus();
+  await page.keyboard.press("Home");
+  await expect(page.locator(".trend-jump")).toContainText("1. f3");
+  await page.keyboard.press("ArrowRight");
+  await button(page, "Black").click();
+  await expect(page.locator(".trend-jump")).toContainText("Qh4#");
+  await button(page, "White").click();
+  await page.getByRole("combobox", { name: "Filter mistakes" }).selectOption("allows-mate");
+  await page.locator(".moment-open").first().click();
+  await expect(page.locator(".move-insight")).toContainText("2. g4");
+  await expect(page.locator(".move-insight")).toContainText("Blunder");
+  await expect(page.locator(".board-grade")).toContainText("2. g4");
+  await page.locator(".board-grade").click();
+  await expect(page.locator(".move-insight")).toBeFocused();
+  await expect(page.locator(".move-insight")).toBeInViewport();
+  await expect(page.locator(".report-accuracy")).toHaveText(accuracy, { useInnerText: true });
+  await expect(page.locator('[data-square="g4"]')).toHaveAttribute("aria-label", "White pawn g4");
+  await button(page, "Review again").click();
+  await button(page, "Stop").click();
+  await expect(page.locator(".report-store")).toContainText("Saved report");
+  await expect(page.locator(".report-accuracy")).toHaveText(accuracy, { useInnerText: true });
+  expect(await saved(page)).toEqual(archive);
+  await button(page, "Insights").click();
+  await button(page, "Practise 2. g4").click();
+  await expect(page.locator(".recall-kicker")).toContainText("My mistakes");
+  await expect(page.locator('[data-square="g2"]')).toHaveAttribute("aria-label", "White pawn g2");
+  await expect(page.locator('[data-square="e5"]')).toHaveAttribute("aria-label", "Black pawn e5");
+  await button(page, "Library").click();
+  await expect(page.locator(".has-report")).toHaveText("Saved report");
+  await page.getByRole("combobox", { name: "Game type" }).selectOption("reviewed");
+  await page.locator(".open-record").click();
+  await expect(page.locator(".report-accuracy")).toHaveText(accuracy, { useInnerText: true });
+  await button(page, "Library").click();
+  await button(page, "Delete game").click();
+  await button(page, "Delete").click();
+  await expect(page.locator(".empty-library")).toContainText("No games yet");
+  expect(await saved(page)).toEqual([]);
+  await button(page, "Analysis").click();
+  await expect(page.locator(".report-store")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a saved game gets a review automatically, keeps it across branches, and ignores broken storage", async ({page}) => {
+  test.setTimeout(50000);
+  const errors = errorsFor(page);
+  await page.goto("play/?mode=analysis");
+  await button(page, "Import").click();
+  await page.locator("#notation").fill("1. e4 e5");
+  await button(page, "Open position").click();
+  await button(page, "Save").click();
+  await button(page, "Review game").click();
+  await expect(page.locator(".report-store")).toContainText("Saved report", {timeout: 30000});
+  await button(page, "Previous move").click();
+  await page.locator('[data-square="c7"]').click();
+  await page.locator('[data-square="c5"]').click();
+  await expect(page.locator(".game-report")).toHaveCount(0);
+  await button(page, "Back to previous line").click();
+  await expect(page.locator(".report-store")).toContainText("Saved report");
+  const copy = await saved(page);
+  expect(copy[0].report.turns.length).toEqual(2);
+  copy[0].report.turns[0].top[3] = ["a1a8"];
+  await page.evaluate(items => localStorage.setItem("rookaxis.desk.games", JSON.stringify(items)), copy);
+  await page.goto("play/?mode=library");
+  await page.locator(".open-record").click();
+  await expect(button(page, "Review game")).toBeVisible();
+  await expect(page.locator(".game-report")).toHaveCount(0);
+  copy[0].moves = ["c1c8"];
+  await page.evaluate(items => localStorage.setItem("rookaxis.desk.games", JSON.stringify(items)), copy);
+  await page.goto("play/?mode=library");
+  await expect(page.locator(".open-record")).toBeDisabled();
+  await button(page, "Lobby").click();
+  await page.locator(".lobby-recent>button").first().click();
+  await expect(page.locator(".desk-toast")).toContainText("Unable to load");
+  expect(errors).toEqual([]);
+});
+
+test("Bengali library handles many games, a keyboard chart, opening navigation and removal in another tab", async ({ page, context }) => {
+  const errors = errorsFor(page);
+  const data = importGame("1. e4 e5 2. Nf3 d6 1-0");
+  const game = new Chess();
+  const history = data.moves.map(m => game.move(m));
+  const rows = [...data.moves, "d2d4"].map(uci => ({ cp: 25, depth: 15, moves: [uci] }));
+  const grades = history.map((m, i) => gradeMove(m, [rows[i]], rows[i], i + 1));
+  const record: RecordGame = { ...data, id: "test", kind: "bot", side: "w", date: 1000 };
+  const report = captureReview(record, { grades, rows });
+  const records = Array.from({ length: 12 }, (_, i) => ({
+    ...record, report, id: String(i), white: "সাদা খেলোয়াড় ".repeat(6), black: "Stockfish", date: 1700000000000 + i * 86400000
+  }));
+  await page.setViewportSize({width: 320, height: 680});
+  await page.goto("play/?mode=library&n=1");
+  await page.evaluate(items => {
+    localStorage.setItem("rookaxis.desk.games", JSON.stringify(items));
+    localStorage.setItem("rookaxis.lang", "bn");
+  }, records);
+  await page.reload();
+  await expect(page.locator(".insights header")).toContainText("12 খেলা · 24 সিদ্ধান্ত");
+  await expect(page.locator(".insight-change")).toContainText("0.0");
+  const slider = page.locator(".trend-plot input");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("10");
+  await expect(page.locator(".insight-openings")).toContainText("Philidor Defense");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  const second = await context.newPage();
+  await second.goto("play/?mode=library");
+  await second.evaluate(() => localStorage.setItem("rookaxis.desk.games", "[]"));
+  await expect(page.locator(".insights .empty-library")).toBeVisible();
+  await second.evaluate(items => localStorage.setItem("rookaxis.desk.games", JSON.stringify(items)), records);
+  await expect(page.locator(".insights header")).toContainText("12 খেলা");
+  await second.close();
+  await page.locator(".insight-openings button").click();
+  await expect(page.locator(".move-insight")).toContainText("2… d6");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});

@@ -14,14 +14,14 @@ import { usePreferences } from "../Preferences";
 import { useDesk } from "./DeskContext";
 import { Frame, Player } from "./controls";
 
-export function SaveRetries({ history, grades, side }: { history: Move[]; grades: MoveGrade[]; side?: Color }) {
+export function usePractisePositions() {
   const { t } = usePreferences();
-  const { navigate, notice } = useDesk();
-  const positions = useMemo(() => reviewedPositions(grades, history), [grades, history]);
-  const [filter, choose] = useState<Color | "both">(side || "both");
-  const picked = positions.filter(v => filter === "both" || v.fen.split(" ")[1] === filter);
-  if (!positions.length) return null;
-  function save() {
+  const { train, notice } = useDesk();
+  return (picked: Retry[]) => {
+    if (!picked.length) {
+      notice(t("This position cannot be loaded.", "এই অবস্থানটি খোলা যায়নি।"));
+      return;
+    }
     const old = readRetries();
     const items = mergeRetries(old, picked);
     const keys = new Set(items.map(v => retryKey(v.fen)));
@@ -33,15 +33,24 @@ export function SaveRetries({ history, grades, side }: { history: Move[]; grades
       notice(t("Could not save practice positions. Check browser storage.", "অবস্থান রাখা যায়নি। ব্রাউজারের স্টোরেজ দেখুন।"));
       return;
     }
-    navigate("training", 2);
-  }
+    train(picked.length === 1 ? retryKey(picked[0].fen) : undefined);
+  };
+}
+
+export function SaveRetries({ history, grades, side }: { history: Move[]; grades: MoveGrade[]; side?: Color }) {
+  const { t } = usePreferences();
+  const save = usePractisePositions();
+  const positions = useMemo(() => reviewedPositions(grades, history), [grades, history]);
+  const [filter, choose] = useState<Color | "both">(side || "both");
+  const picked = positions.filter(v => filter === "both" || v.fen.split(" ")[1] === filter);
+  if (!positions.length) return null;
   return <div className="save-retries">
     <select aria-label={t("Moves to practise", "যে পক্ষের চাল অনুশীলন করবেন")} value={filter} onChange={e => choose(e.target.value as Color | "both")}>
       <option value="both">{t("Both sides", "দুই পক্ষ")}</option>
       <option value="w">{t("White", "সাদা")}</option>
       <option value="b">{t("Black", "কালো")}</option>
     </select>
-    <button type="button" className="desk-button highlight" disabled={!picked.length} onClick={save}>
+    <button type="button" className="desk-button highlight" disabled={!picked.length} onClick={() => save(picked)}>
       <RotateCcw size={15}/>{t("Practise mistakes", "ভুলগুলো চর্চা করুন")} · {picked.length}
     </button>
     <small>{t("Save these positions in this browser and try them without hints.", "এই ব্রাউজারে অবস্থানগুলো রেখে ইঙ্গিত ছাড়া আবার খেলুন।")}</small>
@@ -146,11 +155,11 @@ function Round({ item, items, now, select, complete, remove }: RoundProps) {
 
 export default function RetryPractice() {
   const { t } = usePreferences();
-  const { notice, navigate } = useDesk();
+  const { notice, navigate, retryPosition } = useDesk();
   const [items, setItems] = useState(() => readRetries());
   const [now, tick] = useState(Date.now);
   // A newly due position should never interrupt a move in progress.
-  const [key, setKey] = useState(() => items.length ? retryKey((items.find(v => v.due <= now) || items[0]).fen) : "");
+  const [key, setKey] = useState(() => retryPosition || (items.length ? retryKey((items.find(v => v.due <= now) || items[0]).fen) : ""));
   const [round, reset] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 15000);

@@ -6,8 +6,9 @@ import {
 } from "lucide-react";
 import { Chess, DEFAULT_POSITION, importGame, notation, parseMove, replay, soundFor, verdict, type PlayMove, type Color, type Move } from "@/lib/chess";
 import { endVariation, scoreText, type Variation } from "@/lib/engine";
-import { reviewGame, type MoveGrade } from "@/lib/review";
-import { saveGame } from "@/lib/storage";
+import { reviewGame, type ReviewUpdate } from "@/lib/review";
+import { moveLabel } from "@/lib/insights";
+import { openSavedGame, saveGame, saveReview } from "@/lib/storage";
 import { type RecordGame } from "@/lib/match";
 import { recognizeOpening } from "@/lib/study";
 import { ENGINE_SOURCE, withBasePath } from "@/lib/config";
@@ -88,6 +89,12 @@ function EvaluationGraph({history,rows,at,jump}:{history:Move[];rows:Variation[]
   </div>;
 }
 
+type ReportState = { saved: boolean; result?: ReviewUpdate; failed?: boolean };
+function openReport(game: RecordGame, draft?: ReviewUpdate): ReportState {
+  const stored = openSavedGame(game);
+  return draft ? { saved: stored.saved, result: draft, failed: stored.saved } : stored;
+}
+
 export default function Review({initial,remember}:{initial?:ReviewState;remember:(state:ReviewState)=>void}){
   const {t,cue}=usePreferences();
   const color=useColor();
@@ -103,14 +110,16 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
   const [retry,reread]=useState(0);
   const [power,strength]=useState(initial?.power??0);
   const [numLines,lines]=useState(initial?.numLines??3);
-  const [rows,report]=useState<Variation[]>(initial?.rows||[]);
-  const [grades,setGrades]=useState<MoveGrade[]>(initial?.grades||[]);
-  const [running,run]=useState(false);
+  const [stored,setStored]=useState(()=>openReport(record,initial?.draft));
+  const [pending,setPending]=useState<ReviewUpdate>();
+  const running=!!pending;
+  const {rows,grades}=pending||stored.result||{rows:[],grades:[]};
+  const draft=stored.saved&&!stored.failed?undefined:stored.result;
   const [auto,autoplay]=useState(false);
   const [failure,error]=useState(false);
+  const [reviewFailed,setReviewFailed]=useState(false);
   const [pv,best]=useState<{fen:string;lines:Variation[]}>();
   const [hover,point]=useState(-1);
-  const [fileId,mark]=useState<string|null>(null);
   const client=useEngine();
   const game=useMemo(()=>replay(record.start,record.moves,at),[record,at]);
   const all=useMemo(()=>replay(record.start,record.moves),[record]);
@@ -120,8 +129,15 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
   const fen=game.fen();
   const currentLines=pv?.fen===fen?pv.lines:[];
   useEffect(()=>{
-    remember({game:record,at,branches,rows,grades,flip,engine,power,numLines});
-  },[remember,record,at,branches,rows,grades,flip,engine,power,numLines]);
+    remember({game:record,at,branches,draft,flip,engine,power,numLines});
+  },[remember,record,at,branches,draft,flip,engine,power,numLines]);
+  useEffect(()=>{
+    const refresh=(e:StorageEvent)=>{
+      if(e.key===null||e.key==="rookaxis.desk.games")setStored(openReport(record,draft));
+    };
+    window.addEventListener("storage",refresh);
+    return ()=>window.removeEventListener("storage",refresh);
+  },[record,draft]);
   const ended=useMemo(()=>verdict(game),[game]);
   const last=history[at-1];
   const count=history.length;
@@ -150,15 +166,17 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     if(!running)return;
     const ctrl=new AbortController();
     const batch=record;
-    report([]);setGrades([]);error(false);
+    error(false);setReviewFailed(false);
     async function evaluate(){
-      await reviewGame(client.current!,batch.start,batch.moves,ctrl.signal,result=>{
-        if(ctrl.signal.aborted||batch!==ongoing.current)return;
-        report(result.rows);setGrades(result.grades);
+      const result=await reviewGame(client.current!,batch.start,batch.moves,ctrl.signal,progress=>{
+        if(!ctrl.signal.aborted&&batch===ongoing.current)setPending(progress);
       });
-      if(!ctrl.signal.aborted)run(false);
+      if(ctrl.signal.aborted||batch!==ongoing.current)return;
+      const status=saveReview(batch,result);
+      setStored({saved:status!=="unsaved",failed:status==="failed",result});
+      setPending(undefined);
     }
-    evaluate().catch(()=>{if(!ctrl.signal.aborted){run(false);error(true);}});
+    evaluate().catch(()=>{if(!ctrl.signal.aborted){setPending(undefined);setReviewFailed(true);}});
     return ()=>ctrl.abort();
   },[running,record,client]);
 
@@ -168,9 +186,9 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     seek(i);
   };
   usePlayback(count,at,jump);
-  const load=(game:RecordGame,n=game.moves.length,branch?:Study[])=>{
-    autoplay(false);run(false);report([]);setGrades([]);setBranches(branch||[]);
-    change(game);seek(n);mark(null);best(undefined);cue("open");
+  const load=(game:RecordGame,n=game.moves.length,branch?:Study[],previous?:ReviewUpdate)=>{
+    autoplay(false);setPending(undefined);setStored(openReport(game,previous));setBranches(branch||[]);
+    change(game);seek(n);best(undefined);setReviewFailed(false);cue("open");
   };
   function add(moves:string[]){
     if(!moves.length||running||ended)return;
@@ -178,44 +196,57 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     const history=record.moves.slice(0,at).concat(moves);
     const result=replay(record.start,history);
     const updated:RecordGame={...record,kind:"study",id:"study-"+Date.now(),date:Date.now(),moves:history,ended:verdict(result)};
-    const branch=at<count?[{game:record,at},...branches].slice(0,16):branches;
+    const branch=at<count?[{game:record,at,draft},...branches].slice(0,16):branches;
     load(updated,history.length,branch);
     cue(soundFor(result.history({verbose:true}).at(-1)!));
   }
   const onPlay:PlayMove=(from,to,promotion)=>add([from+to+(promotion||"")]);
   const save=()=>{
     const item=record.id==="blank"?{...record,id:"position-"+Date.now(),date:Date.now()}:record;
-    const stored=saveGame(item);
-    notice(stored?t("Saved to your library.","লাইব্রেরিতে রাখা হয়েছে।"):t("Storage unavailable. Download a PGN instead.","সংরক্ষণ করা যায়নি। PGN ডাউনলোড করুন।"));
-    if(stored)mark(record.id);
-    cue(stored?"success":"error");
+    const ok=saveGame(item);
+    const failed=ok&&!!stored.result&&saveReview(item,stored.result)!=="saved";
+    if(ok)setStored({...stored,saved:true,failed});
+    notice(!ok?t("Storage unavailable. Download a PGN instead.","সংরক্ষণ করা যায়নি। PGN ডাউনলোড করুন।"):
+      failed?t("Game saved. The review could not be stored.","খেলা রাখা হয়েছে। রিপোর্টটি রাখা যায়নি।"):t("Saved to your library.","লাইব্রেরিতে রাখা হয়েছে।"));
+    cue(ok&&!failed?"success":"error");
   };
   const activeScore=endVariation(game)||(!running&&engine?currentLines[0]:null)||rows[at];
+  const selected=grades[at-1];
+  const focusReport=()=> {
+    autoplay(false);
+    const explanation=document.getElementById("review-move");
+    explanation?.focus({preventScroll:true});
+    explanation?.scrollIntoView({block:"center"});
+  };
   const player=(side:Color)=>{
     const name=side==="w"?record.white:record.black;
     return <Player side={side} name={name==="White"||name==="Black"?color(side):name}
       active={!ended&&game.turn()===side} history={history.slice(0,at)}
-      badge={game.turn()===side?(ended?describe(ended).title:game.isCheck()?t("Check","কিস্তি"):t("To move","চাল")):undefined}/>;
+      badge={game.turn()===side?(ended?describe(ended).title:game.isCheck()?t("Check","কিস্তি"):t("To move","চাল")):
+        selected&&<button type="button" className="board-grade" onClick={focusReport} aria-controls="review-move">
+          <span lang="en">{moveLabel(record,selected)}</span><QualityBadge grade={selected}/><ChevronDown size={14}/>
+        </button>}/>;
   };
   const watch=()=>{
     if(!auto&&at===count)seek(0);
     autoplay(!auto);
   };
-  const worst=useMemo(()=>grades.reduce((pick,move)=>move.loss>pick.loss?{at:move.ply,loss:move.loss}:pick,{at:0,loss:5}),[grades]);
-  const viewed=rows.length===count+1;
+  const worst=useMemo(()=>grades.reduce((pick,move)=>move.quality!=="forced"&&move.loss>pick.loss?{at:move.ply,loss:move.loss}:pick,{at:0,loss:5}),[grades]);
+  const viewed=!running&&!!stored.result;
+  const saved=stored.saved&&!stored.failed;
   const variations=running||!engine||auto||ended?[]:currentLines;
   const hint=variations[hover]?.moves[0];
   const panel=<div className="review">
     <div className="review-tools">
       <button className="desk-button" onClick={()=>input(true)}><FileInput size={17}/>{t("Import","ইমপোর্ট")}</button>
-      <button className="desk-button" onClick={save} disabled={fileId===record.id}>{fileId===record.id?<Check size={16}/>:<Bookmark size={16}/>}{fileId===record.id?t("Saved","রাখা হয়েছে"):t("Save","রাখুন")}</button>
+      <button className="desk-button" onClick={save} disabled={saved}>{saved?<Check size={16}/>:<Bookmark size={16}/>}{saved?t("Saved","রাখা হয়েছে"):t("Save","রাখুন")}</button>
       <PgnButton game={record.id==="blank"?{...record,date:Date.now()}:record}/>
-      <Tool label={t("New board","নতুন বোর্ড")} action={()=>load(blank,0,record.id!=="blank"?[{game:record,at},...branches]:[])}><RotateCcw size={16}/></Tool>
+      <Tool label={t("New board","নতুন বোর্ড")} action={()=>load(blank,0,record.id!=="blank"?[{game:record,at,draft},...branches].slice(0,16):[])}><RotateCcw size={16}/></Tool>
     </div>
     <div className="engine-head">
       <strong>Stockfish 19</strong>
       <span className="label">{activeScore?.depth?t("Depth ","গভীরতা ")+activeScore.depth:""}</span>
-      <button className="desk-toggle" role="switch" aria-label={t("Engine evaluation","ইঞ্জিন মূল্যায়ন")} aria-checked={engine} onClick={()=>{toggle(!engine);if(running)run(false);cue("switch");}}><i/></button>
+      <button className="desk-toggle" role="switch" aria-label={t("Engine evaluation","ইঞ্জিন মূল্যায়ন")} aria-checked={engine} onClick={()=>{toggle(!engine);if(running)setPending(undefined);cue("switch");}}><i/></button>
     </div>
     {engine&&<>
       <div className="evaluation">
@@ -247,18 +278,27 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     </>}
     <div className="history-heading">
       <strong lang={opening?"en":undefined}>{opening?.name||t("Moves","চাল")}</strong>
-      <button className="slim-link" disabled={!count} onClick={()=>{autoplay(false);toggle(true);run(!running);}}>
-        {running?<><Square size={12}/>{t("Stop","থামান")}</>:<><TrendingUp size={15}/>{t("Review game","খেলা বিশ্লেষণ")}</>}
+      <button className="slim-link" disabled={!count} onClick={()=>{autoplay(false);toggle(true);setPending(running?undefined:{rows:[],grades:[]});}}>
+        {running?<><Square size={12}/>{t("Stop","থামান")}</>:<><TrendingUp size={15}/>{viewed?t("Review again","আবার বিশ্লেষণ"):t("Review game","খেলা বিশ্লেষণ")}</>}
       </button>
     </div>
+    {reviewFailed&&!running&&<p className="desk-note mistake" role="alert">
+      {t("Stockfish stopped before the review finished. Try the review again.","রিপোর্ট শেষ হওয়ার আগে Stockfish থেমেছে। আবার বিশ্লেষণ করুন।")}
+    </p>}
     <EvaluationGraph rows={rows} history={history} at={at} jump={jump}/>
-    {viewed && !running && grades.length > 0 && <SaveRetries key={record.id} grades={grades} history={history} side={record.kind==="local"?undefined:record.side}/>}
+    {viewed&&<div className="report-store" role="status">
+      {saved?<><span><Check size={15}/>{t("Saved report","রিপোর্ট রাখা হয়েছে")}</span>
+        <button className="slim-link" onClick={()=>navigate("library",1)}>{t("Insights","পরিসংখ্যান")}<ArrowUpRight size={15}/></button></>:
+        <><span>{stored.failed?t("Report storage full or unavailable.","রিপোর্ট রাখা যায়নি। স্টোরেজ দেখুন।"):t("Keep this review in your library.","রিপোর্টটি লাইব্রেরিতে রাখুন।")}</span>
+          <button className="slim-link" onClick={save}>{t("Save report","রিপোর্ট রাখুন")}<Bookmark size={15}/></button></>}
+    </div>}
+    {viewed && <SaveRetries key={record.id} grades={grades} history={history} side={record.kind==="local"?undefined:record.side}/>}
     <GameReport grades={grades} history={history} at={at} jump={jump} running={running}/>
     {viewed&&worst.at>0&&<button className="review-turn" onClick={()=>jump(worst.at-1)}>
       {t("Largest swing","বড় পরিবর্তন")}　{history[worst.at-1]?.san}
       <span lang="en">{evalText(rows[worst.at-1])} → {evalText(rows[worst.at])}</span>
     </button>}
-    {branches.length>0&&<button className="slim-link" onClick={()=>load(branches[0].game,branches[0].at,branches.slice(1))}><GitBranch size={15}/>{t("Back to previous line","আগের লাইনে ফিরুন")}</button>}
+    {branches.length>0&&<button className="slim-link" onClick={()=>load(branches[0].game,branches[0].at,branches.slice(1),branches[0].draft)}><GitBranch size={15}/>{t("Back to previous line","আগের লাইনে ফিরুন")}</button>}
     <Moves history={history} at={at} jump={jump} annotate={i=>grades[i-1]?<QualityBadge grade={grades[i-1]} compact/>:null}/>
     <button className="slim-link" disabled={running||auto} onClick={()=>navigate("coach",1)}>
       <BrainCircuit size={16}/>{t("Ask ChessMind about this position","এই অবস্থান নিয়ে ChessMind-কে জিজ্ঞেস করুন")}
