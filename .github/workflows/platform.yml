@@ -1,0 +1,190 @@
+name: Platform Quality & Delivery
+
+on:
+  push:
+    branches: [main, develop, 'ship/**', 'feat/**']
+    paths:
+      - 'website/**'
+      - '.github/workflows/platform.yml'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/platform.yml'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  workflows:
+    name: Workflow syntax and expressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - name: Verify pinned actionlint and validate delivery workflows
+        shell: bash
+        run: |
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tgz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" .github/workflows/platform.yml .github/workflows/deploy-pages.yml .github/workflows/ci.yml
+
+  website:
+    name: Website tests, types and Pages export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - name: Build Pages site without touching extension sources
+        env:
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_GITHUB_REPO: ${{ github.repository }}
+        run: npm run build
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: pages-site
+          path: website/out/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  api:
+    name: Account API tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website/services/api
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: website/services/api/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  game:
+    name: Authoritative game service tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website/services/game
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - run: rustup toolchain install 1.97.0 --profile minimal
+      - run: cargo test --locked
+
+  worker:
+    name: Locked AI worker tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: website/ai
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with: {python-version: '3.12'}
+      - run: python -m pip install uv==0.13.8
+      - run: uv sync --frozen --no-dev --no-editable
+      - run: uv run --frozen python -m unittest discover -s tests -v
+
+  integration:
+    name: Real stack, recovery and image delivery
+    needs: [workflows, website, api, game, worker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: website
+        shell: bash
+    env:
+      PLATFORM_TEST_RECOVERY: '1'
+      ROOKAXIS_IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Create disposable stack configuration
+        run: |
+          node scripts/ci-platform.mjs init
+          echo "ROOKAXIS_IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rookaxis" >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --no-fund
+      - name: Build production images on GitHub runner
+        run: |
+          for service in api game ai web; do
+            docker compose --env-file infra/.env -f infra/compose.yml build "$service"
+          done
+      - name: Boot private stack
+        run: |
+          docker compose --env-file infra/.env -f infra/compose.yml up -d --no-build
+          node scripts/ci-platform.mjs wait
+      - name: Accounts, study, legal moves, ratings and restart recovery
+        run: npm run test:platform:e2e
+      - name: Backup and isolated restore verification
+        run: node scripts/ci-platform.mjs restore
+      - name: Publish verified images to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in web api game ai; do
+            image="${ROOKAXIS_IMAGE_PREFIX}-${service}:${ROOKAXIS_IMAGE_TAG}"
+            docker push "$image"
+            docker image inspect --format '{{index .RepoDigests 0}}' "$image" >> output/platform/images.txt
+          done
+      - name: Publish credential-free verification evidence
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: platform-evidence
+          path: |
+            website/output/platform/rehearsal.json
+            website/output/platform/restore.json
+            website/output/platform/images.txt
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Runner cleanup
+        if: always()
+        run: |
+          docker compose --env-file infra/.env -f infra/compose.yml down --remove-orphans
+          docker logout ghcr.io

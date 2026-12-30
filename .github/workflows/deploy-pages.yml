@@ -1,67 +1,69 @@
-name: Deploy ROOKAXIS Website to GitHub Pages
+name: Deploy Verified Website
 
 on:
-  push:
+  workflow_run:
+    workflows: ['Platform Quality & Delivery']
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build-pages:
-    name: Package Extension & Export Static Website
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+  prepare:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pages: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: website/package-lock.json
-
-      - name: Configure GitHub Pages & detect dynamic base_path
-        id: pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Install website dependencies
-        working-directory: website
-        run: npm ci
-
-      - name: Verify extension runtime & build static Next.js site with packaged .zip
+          ref: main
+          persist-credentials: false
+      - name: Reject superseded run
         env:
-          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          NEXT_PUBLIC_GITHUB_REPO: ${{ github.repository }}
-        run: |
-          node tools/test-runtime-dom.js
-          npm --prefix website run build
-          touch website/out/.nojekyll
-
-      - name: Upload GitHub Pages static artifact
-        uses: actions/upload-pages-artifact@v3
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
+      - name: Download tested export from the exact verified run
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          path: ./website/out
+          name: pages-site
+          path: site
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
 
   deploy-pages:
     name: Publish Live GitHub Pages Site
-    needs: build-pages
-    runs-on: ubuntu-latest
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Recheck main immediately before deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$VERIFIED_SHA"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
