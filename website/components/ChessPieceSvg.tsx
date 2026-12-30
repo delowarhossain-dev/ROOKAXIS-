@@ -1,7 +1,7 @@
 import { memo } from "react";
 
 // A small, two-ink set. The same 48-unit grid works in the move list and on the board.
-const shapes:Record<string, [string,string]> = {
+export const shapes:Record<string, [string,string]> = {
   p:["M14 34c.6-4.4 3.4-6.7 6-7.6a8.6 8.6 0 1 1 8 0c2.6.9 5.4 3.2 6 7.6l2 2v4H12v-4z","M14 34h20"],
   r:["M10 7h7v5h4V7h6v5h4V7h7v11l-4 4v10l3 4v4H11v-4l3-4V22l-4-4z","M10 18h28M14 22h20M14 32h20M12 36h24"],
   n:["M12 36c0-4 3.4-6.8 8-9.8 2.7-1.8 4.7-4.5 5.5-8.1-2.6 3.7-5.3 4.6-8 5.1l-3.6 4.4-5-1.1L7.2 22l7.6-11-1-6 6.2 3.4L24 4l1 4c9 2.4 14.8 11 13 28v4H11v-4z","M12 36h26M18 14.5l-1.6 1M12 22l-1 1.7M25 8q9.3 7 7.9 21.7"],

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeftRight, Box, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight,
+  ArrowLeftRight, Box, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard,
   Download, Expand, Shrink, SlidersHorizontal, Square, Trophy
 } from "lucide-react";
 import { exportPgn, formatClock, replay, type Color, type Move, type Result } from "@/lib/chess";
@@ -249,5 +249,6 @@ export function GameEnd({game,rematch,extra}:{game:RecordGame;rematch?:()=>void;
     {rematch&&<button className="desk-button highlight" onClick={rematch}>{t("Play again","আবার খেলুন")}</button>}
     {extra}
     <div className="desk-pair"><button className="desk-button" onClick={()=>look(game)}>{t("Analyse game","বিশ্লেষণ করুন")}</button><PgnButton game={game}/></div>
+    {game.moves.length>0&&<button type="button" className="desk-button wide" onClick={()=>look(game,0,true)}><Clapperboard size={17}/>{t("Watch game film","খেলার ভিডিও দেখুন")}</button>}
   </GameResult>;
 }

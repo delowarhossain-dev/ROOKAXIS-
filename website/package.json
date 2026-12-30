@@ -23,7 +23,7 @@
     "ai:evaluate": "node scripts/chessmind/train.mjs --evaluate",
     "ai:export": "node scripts/chessmind/train.mjs --export",
     "test:ai": "node --test scripts/tests/chessmind.test.mjs",
-    "test": "tsx --test scripts/tests/chess.test.ts scripts/tests/review.test.ts scripts/tests/saved-review.test.ts scripts/tests/rooms.test.mjs scripts/tests/room-store.test.mjs scripts/tests/variants.test.ts scripts/tests/tournament.test.ts scripts/tests/notebooks.test.ts scripts/tests/training.test.ts scripts/tests/practice.test.ts scripts/tests/device-study.test.ts scripts/tests/chessmind.test.mjs"
+    "test": "tsx --test scripts/tests/chess.test.ts scripts/tests/game-film.test.ts scripts/tests/review.test.ts scripts/tests/saved-review.test.ts scripts/tests/rooms.test.mjs scripts/tests/room-store.test.mjs scripts/tests/variants.test.ts scripts/tests/tournament.test.ts scripts/tests/notebooks.test.ts scripts/tests/training.test.ts scripts/tests/practice.test.ts scripts/tests/device-study.test.ts scripts/tests/chessmind.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.1",
@@ -34,6 +34,7 @@
     "chess.js": "^1.4.0",
     "chessops": "^0.15.2",
     "lucide-react": "^1.96.0",
+    "mediabunny": "1.66.8",
     "motion": "^15.0.3",
     "next": "^16.0.0",
     "react": "^19.2.0",

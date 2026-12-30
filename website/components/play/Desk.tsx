@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, BrainCircuit, ChartNoAxesCombined, Check, Gamepad2, Globe, History, House, Layers3, NotebookPen, Puzzle, Trophy, X, Zap } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { PLAY } from "@/lib/config";
+import { filmLessons, lessonRecord } from "@/lib/film-lessons";
 import { readStore, writeStore } from "@/lib/storage";
 import { asGame, localResult, type RecordGame } from "@/lib/match";
 import { Modal } from "../Common";
@@ -94,6 +95,11 @@ export default function Desk(){
     const selected=readStore<Style>("style",defaultStyle);
     if(selected&&themes.includes(selected.theme))set({theme:selected.theme,show3d:selected.show3d===true,coordinates:selected.coordinates!==false});
     const {mode,n}=locationMode();
+    const replay=new URLSearchParams(window.location.search).get("replay");
+    if(mode==="analysis"&&replay){
+      const lesson=filmLessons.find(item=>item.slug===replay);
+      if(lesson)setStudy({game:lessonRecord(lesson),at:0,screening:true});
+    }
     if(new URLSearchParams(window.location.search).get("board")==="studio")set(value=>({...value,show3d:true}));
     change(mode);pick(n);ready(true);
   },[]);
@@ -147,13 +153,13 @@ export default function Desk(){
     else history.pushState({},"",url);
     window.scrollTo({top:0,behavior:"instant"});
   },[mode,number,cue,locked,blocked]);
-  const look=(game:RecordGame,at=game.moves.length)=>{
+  const look=(game:RecordGame,at=game.moves.length,screening=false)=>{
     if(locked)return;
     try {
       if(!Number.isInteger(at)||at<0||at>game.moves.length)throw Error("Invalid position");
       const checked=localResult(asGame(game));
       navigate("analysis");
-      setStudy({game:checked,at,flip:game.kind!=="local"&&game.side==="b"});
+      setStudy({game:checked,at,flip:game.kind!=="local"&&game.side==="b",screening});
     } catch {notice(t("Unable to load this game.","খেলাটি খোলা যায়নি।"));}
   };
   const train=(key?:string)=>{

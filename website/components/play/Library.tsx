@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Check, Download, Search, Trash2, Trophy } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Check, Clapperboard, Download, Search, Trash2, Trophy } from "lucide-react";
 import { replay } from "@/lib/chess";
 import type { RecordGame } from "@/lib/match";
 import type { LibraryGame } from "@/lib/saved-review";
@@ -32,6 +32,7 @@ function Entry({record,remove}:{record:LibraryGame;remove:(item:RecordGame)=>voi
       </div>
     </div>
     <div className="archive-buttons">
+      {game&&record.moves.length>0&&<Tool label={t("Watch game film","খেলার ভিডিও দেখুন")} action={()=>look(record,0,true)}><Clapperboard size={16}/></Tool>}
       <Tool label={t("Download PGN","PGN ডাউনলোড")} disabled={!game} action={()=>download(record)}><Download size={16}/></Tool>
       <Tool label={t("Delete game","খেলা মুছুন")} action={()=>remove(record)}><Trash2 size={16}/></Tool>
     </div>

@@ -135,6 +135,16 @@ Open **Library → Insights** at `/play/?mode=library&n=1`. “My games” inclu
 
 Reports stay in this browser. The library keeps up to 100 games and prioritises the newest 24 complete reports within a 480,000-character budget, subject to available storage. Report evidence includes scores and up to five plies of the top continuation. Older reports can be regenerated. Deleting a saved game removes its report. Positions explicitly sent to Training have their own history.
 
+### Make a game film
+
+Open **Watch game film** from the end of a standard game, **Analysis**, or a game in your **Library**. Import a PGN in Analysis to use your own moves. Try the supplied studies at `/play/?mode=analysis&replay=queen`, `replay=square` or `replay=fourth`. These links contain a lesson ID only. Your own game, its report and video stay on the device.
+
+Use **K** for play or pause, the left and right arrow keys to step through moves, and Home or End for the titles and result. The timeline also accepts touch. **Study this position** opens the original game at the last completed move. Only completed reviews add Stockfish move labels. A clip that stops before the last move omits the outcome.
+
+Choose the first and last moves, orientation, camera, speed and crop. Names start hidden. Enabling sound includes a stereo track in the download. Reduced motion starts with a fixed view, and unsupported 3D falls back to a 2D board. **Export video** checks the browser for an MP4 or WebM encoder, then renders at 30 frames per second. Landscape offers 1280 × 720 or 1920 × 1080, and portrait uses 960 × 1200. The 90-second export limit bounds in-memory video and audio data. Longer games can play in full. Keep the dialog open until the download link appears.
+
+The encoder loads [Mediabunny 1.66.8](https://github.com/Vanilagy/mediabunny) on demand. The unmodified package is distributed under MPL-2.0. Its [source and license](https://www.npmjs.com/package/mediabunny/v/1.66.8) are available in the published package.
+
 ## Configuration
 
 Set public variables **before `npm run build`**; Next.js embeds them in the exported application. The preview server also needs `NEXT_PUBLIC_BASE_PATH` when the build uses a prefix.

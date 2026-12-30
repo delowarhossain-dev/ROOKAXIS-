@@ -7,6 +7,9 @@ let ctx: AudioContext | undefined;
 let master: GainNode | undefined;
 let noise: AudioBuffer | undefined;
 
+/** Reuse the tab's opt-in audio context for the screening room. */
+export const soundContext = () => ctx;
+
 export async function enableSound() {
   try {
     if (!ctx) {

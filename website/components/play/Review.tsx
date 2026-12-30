@@ -1,13 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Check, ChevronDown, FileInput, FolderOpen, Gauge,
+  ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Check, ChevronDown, Clapperboard, FileInput, FolderOpen, Gauge,
   GitBranch, Pause, Play, RotateCcw, Square, StepForward, TrendingUp
 } from "lucide-react";
 import { Chess, DEFAULT_POSITION, importGame, notation, parseMove, replay, soundFor, verdict, type PlayMove, type Color, type Move } from "@/lib/chess";
 import { endVariation, scoreText, type Variation } from "@/lib/engine";
 import { reviewGame, type ReviewUpdate } from "@/lib/review";
 import { moveLabel } from "@/lib/insights";
+import { filmLessons, lessonRecord } from "@/lib/film-lessons";
+import Screening from "./Screening";
+import "./screening.css";
 import { openSavedGame, saveGame, saveReview } from "@/lib/storage";
 import { type RecordGame } from "@/lib/match";
 import { recognizeOpening } from "@/lib/study";
@@ -116,6 +119,15 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
   const {rows,grades}=pending||stored.result||{rows:[],grades:[]};
   const draft=stored.saved&&!stored.failed?undefined:stored.result;
   const [auto,autoplay]=useState(false);
+  const [screening,screen]=useState(!!initial?.screening&&!!initial.game.moves.length);
+  function closeScreening(){
+    screen(false);
+    const url=new URL(window.location.href);
+    if(url.searchParams.has("replay")){
+      url.searchParams.delete("replay");
+      window.history.replaceState(window.history.state,"",url);
+    }
+  }
   const [failure,error]=useState(false);
   const [reviewFailed,setReviewFailed]=useState(false);
   const [pv,best]=useState<{fen:string;lines:Variation[]}>();
@@ -152,7 +164,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
 
   useEffect(()=>{
     best(undefined);point(-1);error(false);setResolved(false);
-    if(!engine||ended||running||auto)return;
+    if(!engine||ended||running||auto||screening)return;
     const control=new AbortController();
     const id=window.setTimeout(()=>{
       client.current!.search({fen,...presets[power],lines:numLines,signal:control.signal,
@@ -161,7 +173,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
         .catch(()=>{if(!control.signal.aborted)error(true);});
     },130);
     return ()=>{control.abort();clearTimeout(id);};
-  },[fen,ended,engine,retry,power,numLines,running,auto,client]);
+  },[fen,ended,engine,retry,power,numLines,running,auto,screening,client]);
   useEffect(()=>{
     if(!running)return;
     const ctrl=new AbortController();
@@ -185,7 +197,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     if(at!==i)cue(i&&i>at?soundFor(history[i-1]):"move");
     seek(i);
   };
-  usePlayback(count,at,jump);
+  usePlayback(count,at,jump,!screening);
   const load=(game:RecordGame,n=game.moves.length,branch?:Study[],previous?:ReviewUpdate)=>{
     autoplay(false);setPending(undefined);setStored(openReport(game,previous));setBranches(branch||[]);
     change(game);seek(n);best(undefined);setReviewFailed(false);cue("open");
@@ -243,6 +255,10 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
       <PgnButton game={record.id==="blank"?{...record,date:Date.now()}:record}/>
       <Tool label={t("New board","নতুন বোর্ড")} action={()=>load(blank,0,record.id!=="blank"?[{game:record,at,draft},...branches].slice(0,16):[])}><RotateCcw size={16}/></Tool>
     </div>
+    {count>0||record.id==="blank"?<button type="button" className="screening-link" disabled={running} onClick={()=>{
+      if(!count)load(lessonRecord(filmLessons[0]),0);
+      autoplay(false);screen(true);
+    }}><Clapperboard size={17}/>{count?t("Watch game film","খেলার ভিডিও দেখুন"):t("Try a game film","নমুনা ভিডিও দেখুন")}<ArrowUpRight size={16}/></button>:null}
     <div className="engine-head">
       <strong>Stockfish 19</strong>
       <span className="label">{activeScore?.depth?t("Depth ","গভীরতা ")+activeScore.depth:""}</span>
@@ -312,6 +328,10 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
       <a href={withBasePath("/engine/Copying.txt")} target="_blank" rel="noopener noreferrer">GPL v3</a>
     </div>
     {modal&&<InputGame load={item=>load(item)} close={()=>input(false)}/>}
+    {screening&&count>0&&<Modal media title={t("Game film","খেলার ভিডিও")} onClose={closeScreening}>
+      <Screening record={record} history={history} grades={stored.result?.grades} at={at} flip={flip}
+        onStudy={ply=>{closeScreening();seek(ply);window.scrollTo({top:0,behavior:"instant"});}}/>
+    </Modal>}
   </div>;
   return <Frame flip={flip} rotate={()=>rotate(!flip)} panel={panel} tools={<>
     <Travel at={at} count={count} jump={jump}/>
