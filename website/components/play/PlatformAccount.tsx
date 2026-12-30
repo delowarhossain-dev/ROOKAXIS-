@@ -12,7 +12,7 @@ export default function PlatformAccount({session,refresh}:{session:PlatformSessi
   const perform=async(action:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await action();await refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
   const submit=()=>perform(async()=>{
     const callbackURL=location.origin+location.pathname+'?mode=online';
-    if(mode==='signup'){await platformApi('/api/auth/sign-up/email',{name,email,password,callbackURL});setMessage(t('Check your email to verify your account. Local mail appears in Mailpit.','Account যাচাই করতে ইমেইল দেখুন। Local mail Mailpit-এ পাওয়া যাবে।'));}
+    if(mode==='signup'){await platformApi('/api/auth/sign-up/email',{name,email,password,callbackURL});setMessage(t('Check your email to verify your account.','Account যাচাই করতে ইমেইল দেখুন।'));}
     else if(mode==='reset'){await platformApi('/api/auth/request-password-reset',{email,redirectTo:callbackURL});setMessage(t('If this email has an account, a reset link has been sent.','এই ইমেইলে account থাকলে reset link পাঠানো হয়েছে।'));}
     else if(mode==='password'){await platformApi('/api/auth/reset-password',{newPassword:password,token:new URLSearchParams(location.search).get('token')});history.replaceState({},'',callbackURL);setMode('signin');setMessage(t('Password updated. Sign in to continue.','Password বদলেছে। এবার sign in করুন।'));}
     else await platformApi('/api/auth/sign-in/email',{email,password,callbackURL});

@@ -38,7 +38,7 @@ export function createRouter(platform:PlatformService,study:StudyService,auth:an
   router.post('/challenges',handle((r,u)=>platform.challenge(u,r.body)));
   router.get('/challenges/:id',handle((r)=>platform.challengeInfo(String(r.params.id))));
   router.post('/challenges/:id/accept',handle((r,u)=>platform.accept(u,String(r.params.id))));
-  router.get('/games',handle((r,u)=>platform.games(u,typeof r.query.cursor==='string'?r.query.cursor:undefined)));
+  router.get('/games',handle((r,u)=>platform.games(u,r.query.cursor)));
   router.get('/games/:id',handle((r,u)=>platform.game(u,String(r.params.id))));
   router.post('/socket-ticket',handle((r,u)=>platform.ticket(u,r.body?.gameId)));
   router.post('/blocks/:id',handle((r,u)=>platform.block(u,String(r.params.id))));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import express from 'express';
 import {createRouter,createStudyRouter,errorHandler} from '../src/router.js';
+import {PlatformService} from '../src/platform.js';
 
 test('signed-out session checks are quiet while private platform routes require authentication',async()=>{
   const app=express();
@@ -20,6 +21,25 @@ test('signed-out session checks are quiet while private platform routes require 
       const response=await fetch(base+path,{method,headers:{'Content-Type':'application/json'},...(method==='POST'?{body:'{}'}:{})});
       assert.equal(response.status,401,`${method} ${path} must remain private`);
     }
+  }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
+});
+
+test('archive HTTP route rejects repeated and malformed cursors instead of restarting at page one',async()=>{
+  let queries=0;
+  const platform=new PlatformService({query:async()=>{queries++;return {rows:[]};}} as any,{set:async()=>{}});
+  const app=express();
+  app.use('/api/v1',createRouter(platform,{} as never,{api:{getSession:async()=>({user:{id:'archive-player'}})}},{incr:async()=>1,expire:async()=>1}));
+  app.use(errorHandler);
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  const address=server.address();assert.ok(address&&typeof address==='object');
+  const base=`http://127.0.0.1:${address.port}/api/v1/games`;
+  try{
+    for(const suffix of ['?cursor=one&cursor=two','?cursor=','?cursor=2026-12-30T12%3A00%3A00Z']){
+      const response=await fetch(base+suffix);assert.equal(response.status,400);
+      assert.match((await response.json()).error,/Invalid archive cursor/);
+    }
+    assert.equal(queries,0);
+    const first=await fetch(base);assert.equal(first.status,200);assert.deepEqual(await first.json(),{items:[],nextCursor:null});assert.equal(queries,1);
   }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
 });
 

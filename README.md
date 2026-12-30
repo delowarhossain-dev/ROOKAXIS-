@@ -7,6 +7,8 @@
 **Live Interactive Website & Sandbox:** [https://delowarhossain-dev.github.io/ROOKAXIS-/](https://delowarhossain-dev.github.io/ROOKAXIS-/)  
 **Download Latest Verified MV3 Extension (`.zip`):** [GitHub Releases (`releases/latest`)](https://github.com/delowarhossain-dev/ROOKAXIS-/releases/latest)
 
+The account platform and ChessMind foundation have a separate [master engineering specification](website/docs/engineering/README.md): repository audits, database/ERD, realtime/product/API contracts and 40 AI documents. [Foundation validation](website/docs/engineering/foundation-validation.md) states what was implemented/tested and what remains withheld or planned; it does not certify historical extension strength claims.
+
 ---
 
 ## Architecture Overview

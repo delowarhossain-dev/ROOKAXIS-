@@ -20,6 +20,43 @@ test('Glicko-2 official worked example',()=>{
   assert.ok(Math.abs(actual.rating-1464.06)<.02);assert.ok(Math.abs(actual.deviation-151.52)<.02);assert.ok(Math.abs(actual.volatility-.059996)<.000001);
   assert.equal(poolFor('3+2'),'blitz');assert.equal(poolFor('15+10'),'rapid');assert.equal(poolFor('1+0'),'bullet');
 });
+
+test('archive cursor preserves tied timestamps and PostgreSQL microseconds across every page',async()=>{
+  const f=await fixture();try{
+    const a=await f.user('archive-a'),b=await f.user('archive-b');await f.user('private-c');await f.user('private-d');
+    await f.p.exec(`INSERT INTO live_games(id,white_id,black_id,control,rated,created_at)
+      SELECT ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,
+        CASE WHEN i%2=0 THEN 'archive-a' ELSE 'archive-b' END,
+        CASE WHEN i%2=0 THEN 'archive-b' ELSE 'archive-a' END,'3+2',false,
+        '2026-12-30T12:00:00.000123Z'::timestamptz-CASE WHEN i>40 THEN interval '1 microsecond' ELSE interval '0' END
+      FROM generate_series(1,65) i;
+      INSERT INTO live_games(id,white_id,black_id,control,rated,created_at) VALUES
+        ('ffffffff-ffff-4fff-8fff-ffffffffffff','private-c','private-d','3+2',false,'2026-12-31T12:00:00Z');`);
+    const expected=(await f.p.query<{id:string}>(`SELECT id FROM live_games WHERE white_id=$1 OR black_id=$1 ORDER BY created_at DESC,id DESC`,[a.id])).rows.map(x=>x.id);
+    const seen:string[]=[],lengths:number[]=[];let cursor:string|undefined;
+    do{
+      const page=await f.service.games(a,cursor);lengths.push(page.items.length);seen.push(...page.items.map(x=>x.id));
+      assert.ok(page.items.every(x=>x.whiteId===a.id||x.blackId===a.id));
+      assert.ok(page.items.every(x=>!('cursorTime' in x)));
+      cursor=page.nextCursor??undefined;
+      assert.ok(lengths.length<=3,'cursor must reach the end');
+    }while(cursor);
+    assert.deepEqual(lengths,[30,30,5]);assert.deepEqual(seen,expected);assert.equal(new Set(seen).size,65);
+    const first=await f.service.games(b);const boundary=first.items.at(-1)!.id;
+    await f.p.query('DELETE FROM live_games WHERE id=$1',[boundary]);
+    const remaining=await f.service.games(b,first.nextCursor);
+    assert.deepEqual(remaining.items.map(x=>x.id),expected.slice(30,60),'deleted boundary still locates the next page');
+    assert.equal((await f.service.games({id:'private-c'} as User,first.nextCursor)).items.length,0,'another user cursor grants no access');
+  }finally{await f.p.close();}
+});
+
+test('archive rejects malformed, legacy and repeated cursors before querying the database',async()=>{
+  const service=new PlatformService({query:async()=>{throw Error('database must not be queried');}} as any,{set:async()=>{}});
+  const encode=(value:unknown)=>Buffer.from(JSON.stringify(value)).toString('base64url');
+  for(const cursor of ['',[],['one','two'],{},'2026-12-30T12:00:00Z','!'.repeat(5),'a'.repeat(257),encode({v:2,at:'2026-12-30T12:00:00.000001Z',id:'00000000-0000-4000-8000-000000000001'}),encode({v:1,at:'invalid',id:'00000000-0000-4000-8000-000000000001'}),encode({v:1,at:'2026-12-30T12:00:00.000001Z',id:'bad-id'})]){
+    await assert.rejects(service.games({id:'a'} as User,cursor),/Invalid archive cursor/);
+  }
+});
 test('rated requires verification; matching is human, blocks and active seats are enforced',async()=>{
   const f=await fixture();try{
     const a=await f.user('a'),b=await f.user('b'),c=await f.user('guest',false);
