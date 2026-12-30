@@ -39,7 +39,7 @@ function validClock(clock:Clock){
 }
 export function savedMatch():Match|null{
   const match=readStore<Match|null>("match",null);
-  if(!validRecord(match)||!match||match.ended)return null;
+  if(!validRecord(match)||!match)return null;
   try{
     if(match.start!==DEFAULT_POSITION||match.moves.length>1024||
       !Array.isArray(match.previous)||match.previous.length!==match.moves.length||

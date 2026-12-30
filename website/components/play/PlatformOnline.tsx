@@ -4,10 +4,11 @@ import { ArrowRight,Check,Flag,Handshake,Link2,LoaderCircle,Radio,ShieldCheck,Us
 import { platformApi,platformPath,type PlatformSession,type PlatformGame } from '@/lib/platform';
 import { DEFAULT_POSITION,exportPgn,formatClock,replay,soundFor,type PlayMove,type Square } from '@/lib/chess';
 import { saveText } from '@/lib/download';
+import type { RecordGame } from '@/lib/match';
 import Board from '../Board';
 import { usePreferences } from '../Preferences';
 import { useDesk } from './DeskContext';
-import { Confirmation,Frame } from './controls';
+import { Confirmation,Frame,GameResult,PgnButton } from './controls';
 import PlatformAccount from './PlatformAccount';
 import PlatformSafety from './PlatformSafety';
 import Online from './Online';
@@ -76,16 +77,32 @@ export default function PlatformOnline(){
   const lastTurn=last?{from:last.slice(0,2) as Square,to:last.slice(2,4) as Square}:undefined;
   const elapsed=game&&!game.paused&&!game.result&&connection==='connected'?Math.max(0,performance.now()-received.current):0;
   const clock=(side:'w'|'b')=>formatClock(Math.max(0,(side==='w'?game?.whiteMs??0:game?.blackMs??0)-(game?.turn===side?elapsed:0)));
+  const completed:RecordGame|null=game?.result?{id:gameId,kind:'online',start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),white:game.whiteId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),ended:{winner:game.result.winner,reason:'record'}}:null;
+  const endReasons:Record<string,string>={
+    checkmate:t('Checkmate','কিস্তিমাত'),resignation:t('Resignation','হার মেনে নিয়েছেন'),agreement:t('By agreement','সম্মতিতে ড্র'),
+    timeout:t('Time expired','সময় শেষ'),'timeout-insufficient-material':t('Time expired · insufficient material','সময় শেষ · মাত করার মতো ঘুঁটি নেই'),
+    stalemate:t('Stalemate','স্টেলমেট'),'insufficient-material':t('Insufficient material','মাত করার মতো ঘুঁটি নেই'),
+    'seventy-five-move':t('Seventy-five-move rule','পঁচাত্তর চালের নিয়ম'),'fivefold-repetition':t('Fivefold repetition','একই অবস্থান পাঁচবার'),
+    'fifty-move-claim':t('Fifty-move rule','পঞ্চাশ চালের নিয়ম'),'threefold-claim':t('Threefold repetition','একই অবস্থান তিনবার'),
+    abandonment:t('Player disconnected','খেলোয়াড় সংযোগ হারিয়েছেন'),'both-disconnected':t('Both players disconnected','দুই খেলোয়াড় সংযোগ হারিয়েছেন')
+  };
   if(legacy)return <><div className="platform-legacy-bar"><span>{t('Guest casual rooms','Guest casual rooms')}</span><button className="desk-button" onClick={()=>{setLegacy(false);history.replaceState({},'',location.pathname+'?mode=online');}}>{t('Account platform','Account platform')}<ArrowRight size={15}/></button></div><Online/></>;
   return <div className="platform-page platform-online">
     <header className="platform-intro"><div><p className="desk-eyebrow">ROOKAXIS / PLAY BETA</p><h2>{t('A real game.','একটি সত্যিকারের খেলা।')}<em>{t('Your next chapter.','আপনার পরের অধ্যায়।')}</em></h2><p>{t('Find a human opponent, build a rating, and return to every move. Your Studio board is ready.','প্রতিপক্ষ খুঁজুন, rating গড়ুন, প্রতিটি চালে ফিরে আসুন। আপনার Studio board প্রস্তুত।')}</p></div><span className={'platform-live '+(available?'is-live':'')} role="status"><Radio size={14}/>{available===null?t('Connecting','সংযোগ হচ্ছে'):available?t('Platform online','Platform সচল'):t('Online play unavailable','অনলাইন খেলা এখন অনুপলব্ধ')}</span></header>
     {available===false?<section className="platform-offline" aria-labelledby="platform-unavailable-title"><ShieldCheck size={28}/><h3 id="platform-unavailable-title">{t('Keep playing while online play is unavailable.','অনলাইন খেলা বন্ধ থাকলেও খেলে যান।')}</h3><p>{t('We cannot connect to the account service. Sign-in, online matches and cloud game history are unavailable on this connection. You can still play on this device or solve puzzles.','Account service-এর সঙ্গে সংযোগ হচ্ছে না। এই সংযোগে sign-in, অনলাইন খেলা ও cloud game history পাওয়া যাচ্ছে না। এই ডিভাইসে খেলতে বা puzzle সমাধান করতে পারেন।')}</p><div className="platform-offline-actions"><button className="desk-button highlight" onClick={()=>navigate('computer')}>{t('Play on this device','এই ডিভাইসে খেলুন')}<ArrowRight size={17}/></button><button className="desk-button" onClick={()=>navigate('puzzles')}>{t('Solve puzzles','Puzzle সমাধান করুন')}</button><button className="desk-button" onClick={()=>retryHealth(x=>x+1)}>{t('Retry connection','আবার সংযোগ করুন')}</button></div><p>{t('Games played on this device stay in this browser. They do not affect your online rating.','এই ডিভাইসের খেলা এই browser-এ সংরক্ষিত থাকে। এতে অনলাইন rating বদলায় না।')}</p></section>:available===null?<p role="status"><LoaderCircle className="spin"/>{t('Checking the playing hall…','খেলার ঘর প্রস্তুত হচ্ছে…')}</p>:<>
       {game?<Frame flip={flip} rotate={()=>setFlip(!flip)} finished={!!game.result} panel={<div className="platform-game-panel">
         <div className="platform-game-title"><span>{game.control} · {game.rated?t('Rated','Rated'):t('Casual','Casual')}</span><span className="platform-live"><Radio size={12}/>{connection}</span></div>
-        <h3>{game.result?(game.result.winner?game.result.winner===side?t('You won','আপনি জিতেছেন'):t('Your opponent won','প্রতিপক্ষ জিতেছেন'):t('Draw','ড্র')):game.turn===side?t('Your move','আপনার চাল'):t('Their move','প্রতিপক্ষের চাল')}</h3>
-        {game.result&&<p>{game.result.reason.replaceAll('-',' ')}</p>}{game.paused&&<p role="status">{t('Storage recovery: clocks are paused.','Storage recovery চলছে: ঘড়ি থেমে আছে।')}</p>}
+        {game.result&&completed?<GameResult id={gameId} white={completed.white} black={completed.black} plies={game.moves.length} result={{
+          title:game.result.winner?game.result.winner===side?t('You won','আপনি জিতেছেন'):t('Your opponent won','প্রতিপক্ষ জিতেছেন'):t('Draw','ড্র'),
+          description:endReasons[game.result.reason]??game.result.reason.replaceAll('-',' '),
+          score:game.result.winner==='w'?'1–0':game.result.winner==='b'?'0–1':'½–½'
+        }}>
+          <button className="desk-button highlight" onClick={()=>{setGameId('');setGame(null);void refresh();}}>{t('Back to the hall','খেলার ঘরে ফিরুন')}<ArrowRight size={16}/></button>
+          <div className="desk-pair"><button className="desk-button" onClick={()=>look(completed)}>{t('Review this game','খেলা বিশ্লেষণ')}</button><PgnButton game={completed}/></div>
+        </GameResult>:<h3>{game.turn===side?t('Your move','আপনার চাল'):t('Their move','প্রতিপক্ষের চাল')}</h3>}
+        {game.paused&&<p role="status">{t('Storage recovery: clocks are paused.','Storage recovery চলছে: ঘড়ি থেমে আছে।')}</p>}
         <div className="platform-move-list" aria-label={t('Moves','চাল')}>{game.moves.map((m,i)=><span key={i}>{i%2===0&&<small>{Math.floor(i/2)+1}.</small>}{m.san}</span>)}</div>
-        {!game.result?<div className="platform-game-actions"><button className="desk-button" disabled={pending||connection!=='connected'} onClick={()=>setConfirm(true)}><Flag size={15}/>{t('Resign','হার মানুন')}</button><button className="desk-button" disabled={pending||connection!=='connected'} onClick={()=>send(game.drawOffer&&game.drawOffer!==session?.user.id?'draw-accept':'draw-offer')}><Handshake size={15}/>{game.drawOffer&&game.drawOffer!==session?.user.id?t('Accept draw','ড্র গ্রহণ'):t('Offer draw','ড্র প্রস্তাব')}</button><button className="desk-button" disabled={pending||connection!=='connected'||game.turn!==side} onClick={()=>send('draw-claim')}>{t('Claim draw','ড্র দাবি')}</button></div>:<><button className="desk-button highlight" onClick={()=>{setGameId('');setGame(null);void refresh();}}>{t('Back to the hall','খেলার ঘরে ফিরুন')}<ArrowRight size={16}/></button><button className="desk-button" onClick={()=>look({id:gameId,kind:'online',start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),white:game.whiteId===session?.user.id?session.user.name:'Opponent',black:game.blackId===session?.user.id?session.user.name:'Opponent',date:Date.now(),ended:{winner:game.result!.winner,reason:'record'}})}>{t('Review this game','খেলা বিশ্লেষণ')}</button></>}
+        {!game.result&&<div className="platform-game-actions"><button className="desk-button" disabled={pending||connection!=='connected'} onClick={()=>setConfirm(true)}><Flag size={15}/>{t('Resign','হার মানুন')}</button><button className="desk-button" disabled={pending||connection!=='connected'} onClick={()=>send(game.drawOffer&&game.drawOffer!==session?.user.id?'draw-accept':'draw-offer')}><Handshake size={15}/>{game.drawOffer&&game.drawOffer!==session?.user.id?t('Accept draw','ড্র গ্রহণ'):t('Offer draw','ড্র প্রস্তাব')}</button><button className="desk-button" disabled={pending||connection!=='connected'||game.turn!==side} onClick={()=>send('draw-claim')}>{t('Claim draw','ড্র দাবি')}</button></div>}
         <PlatformSafety opponentId={side==='w'?game.blackId:game.whiteId} gameId={gameId} role={session?.profile.role}/><p className="platform-note">{t('Moves and clocks are committed by the game server. Reconnects restore the saved position.','চাল ও সময় game server সংরক্ষণ করে। Reconnect করলে সংরক্ষিত অবস্থান ফিরে আসে।')}</p>
       </div>}>
         <div className="platform-player"><span>{t('Opponent','প্রতিপক্ষ')} · {side==='w'?t('Black','কালো'):t('White','সাদা')}</span><strong lang="en">{clock(side==='w'?'b':'w')}</strong></div>

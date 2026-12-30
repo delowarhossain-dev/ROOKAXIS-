@@ -124,6 +124,21 @@
 .match-info,.result-block { padding:0 0 21px; border-bottom:1px solid var(--edge); }
 .result-block { gap:13px; }
 .result-block>div:first-child { margin-bottom:8px; }
+.result-inline-score { display:block; margin-top:12px; font:500 20px/1.2 var(--mono); color:var(--acid); }
+.game-conclusion { padding:8px clamp(20px,4vw,38px) 28px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px; }
+.conclusion-emblem { width:58px; height:58px; display:grid; place-items:center; border:1px solid #c6fa5f55; border-radius:50%; color:var(--acid); background:#c6fa5f0a; }
+.game-conclusion>.label { color:var(--acid); }
+.game-conclusion h3 { font-size:clamp(36px,6vw,52px); line-height:1.1; font-weight:500; letter-spacing:-.045em; text-wrap:balance; }
+.game-conclusion h3 em { color:var(--acid); font-style:normal; }
+.conclusion-score { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:14px; width:100%; padding:19px 0; border-block:1px solid var(--edge); }
+.conclusion-score>span { min-width:0; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.conclusion-score strong { font-size:13px; font-weight:450; overflow-wrap:anywhere; }
+.conclusion-score b { font:500 clamp(27px,6vw,38px)/1 var(--mono); white-space:nowrap; }
+.conclusion-actions { display:flex; flex-direction:column; gap:10px; width:100%; }
+.conclusion-board { min-height:36px; }
+.playground-recovery { display:grid; gap:22px; max-width:590px; padding-block:65px; }
+.playground-recovery h1 { font-size:clamp(36px,6vw,58px); line-height:1.05; letter-spacing:-.04em; }
+.playground-recovery p { color:var(--gray); line-height:1.7; }
 .no-moves { color:var(--ash); font-size:13px; line-height:1.55; padding:13px 0 24px; }
 .move-sheet { overflow-y:auto; max-height:clamp(115px,25svh,274px); position:relative; scrollbar-width:thin; }
 .move-pair { display:grid; grid-template-columns:44px 1fr 1fr; gap:4px; align-items:center; font:500 14px/1.3 var(--mono); min-height:34px; }

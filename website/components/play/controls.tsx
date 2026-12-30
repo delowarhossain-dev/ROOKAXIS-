@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight, Box, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight,
-  Download, Expand, Shrink, SlidersHorizontal, Square
+  Download, Expand, Shrink, SlidersHorizontal, Square, Trophy
 } from "lucide-react";
 import { exportPgn, formatClock, replay, type Color, type Move, type Result } from "@/lib/chess";
 import { clocks, type Clock, type RecordGame, type Timing } from "@/lib/match";
@@ -206,15 +206,47 @@ export function PgnButton({game}:{game:RecordGame}){
   return <button className="desk-button" type="button" onClick={()=>download(game)} title={t("Download PGN","PGN ডাউনলোড")}><Download size={16}/> PGN</button>;
 }
 
+export function GameResult({id,result,white,black,plies,children}:{
+  id:string;result:{title:string;description:string;score:string};white:string;black:string;plies:number;children:ReactNode
+}){
+  const {t}=usePreferences();
+  const [dismissed,setDismissed]=useState<string|null>(null);
+  const close=()=>setDismissed(id);
+  return <>
+    <section className="result-block" aria-label={t("Game result","খেলার ফলাফল")}>
+      <div role="status" aria-atomic="true">
+        <span className="label">{result.description}</span>
+        <h2>{result.title}<em>.</em></h2>
+        <span className="result-inline-score" lang="en">{result.score}</span>
+      </div>
+      {children}
+      <button className="slim-link" type="button" onClick={()=>setDismissed(null)}>{t("View result","ফলাফল দেখুন")}</button>
+    </section>
+    {dismissed!==id&&<Modal title={t("Game over","খেলা শেষ")} onClose={close}>
+      <div className="game-conclusion">
+        <div className="conclusion-emblem" aria-hidden="true"><Trophy size={26} strokeWidth={1.4}/></div>
+        <span className="label">{result.description}</span>
+        <h3>{result.title}<em>.</em></h3>
+        <div className="conclusion-score" aria-label={t("Final score","চূড়ান্ত স্কোর")}>
+          <span><ChessPieceSvg piece="K" size={26}/><strong>{white}</strong></span>
+          <b lang="en">{result.score}</b>
+          <span><ChessPieceSvg piece="k" size={26}/><strong>{black}</strong></span>
+        </div>
+        <p className="desk-note">{Math.ceil(plies/2)} {t("moves · The final position is yours to explore.","চাল · শেষ অবস্থান ও প্রতিটি চাল আবার দেখুন।")}</p>
+        <div className="conclusion-actions">{children}</div>
+        <button className="slim-link conclusion-board" type="button" onClick={close}>{t("Keep viewing the board","বোর্ড দেখতে থাকুন")}</button>
+      </div>
+    </Modal>}
+  </>;
+}
+
 export function GameEnd({game,rematch,extra}:{game:RecordGame;rematch?:()=>void;extra?:ReactNode}){
   const {t}=usePreferences();
   const {look}=useDesk();
   const result=useResult()(game.ended!);
-  return <div className="result-block">
-    <div role="status"><span className="label">{result.description}　{result.score}</span>
-      <h2>{result.title}<em>.</em></h2></div>
+  return <GameResult id={game.id} result={result} white={game.white} black={game.black} plies={game.moves.length}>
     {rematch&&<button className="desk-button highlight" onClick={rematch}>{t("Play again","আবার খেলুন")}</button>}
     {extra}
     <div className="desk-pair"><button className="desk-button" onClick={()=>look(game)}>{t("Analyse game","বিশ্লেষণ করুন")}</button><PgnButton game={game}/></div>
-  </div>;
+  </GameResult>;
 }

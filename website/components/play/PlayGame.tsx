@@ -61,7 +61,8 @@ export default function PlayGame(){
   useEffect(()=>{
     if(!match||!ready)return;
     const ok=match.ended?saveGame(match):true;
-    const stored=writeStore("match",match.ended?null:match);
+    // Keep the final board and result recoverable until the player starts over.
+    const stored=writeStore("match",match);
     if((!ok||!stored)&&!failedSave.current){
       failedSave.current=true;
       notice(t("Game storage is unavailable. Export a PGN to keep this game.","সংরক্ষণ করা যাচ্ছে না। খেলাটি রাখতে PGN ডাউনলোড করুন।"));
@@ -144,7 +145,7 @@ export default function PlayGame(){
   </div>;
 
   const panel=!match?settings:<div className="playing">
-    {match.ended?<GameEnd game={match} rematch={()=>start()} extra={<button className="desk-button" onClick={()=>{setMatch(null);seek(null);}}>{t("Change settings","সেটিংস বদলান")}</button>}/>:
+    {match.ended?<GameEnd game={match} rematch={()=>start()} extra={<button className="desk-button" onClick={()=>{writeStore("match",null);setMatch(null);seek(null);}}>{t("Change settings","সেটিংস বদলান")}</button>}/>:
       <div className="match-info">
         <div className="label"><i className="live-dot"/>{match.setup.bot?"Stockfish 19":t("Pass and play","একই বোর্ডে খেলা")}{match.setup.bot?"  /  "+t(...levels[match.setup.level].name):""}</div>
         <h2 aria-live="polite">{past?t("Replay","আবার দেখুন"):problem&&thinking?t("Engine paused","ইঞ্জিন থেমেছে"):

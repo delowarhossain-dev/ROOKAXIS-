@@ -119,3 +119,27 @@ test("saved games recover while malformed state and progress are discarded",()=>
   assert.deepEqual(progress().perfect,[0,1]);
   assert.equal(complete("openings",999,false,false).openings.length,2);
 });
+
+test("completed matches restore their result, final board and frozen clocks",()=>{
+  const setup={bot:false,side:"w" as const,level:1,timing:clocks[1]};
+  let mate=makeMatch(setup,1000);
+  for(const [i,uci] of ["f2f3","e7e5","g2g4","d8h4"].entries())mate=playMove(mate,uci,2000+i*1000);
+  const resigned=finishMatch(playMove(makeMatch(setup,1000),"e2e4",2000),{winner:"w",reason:"resign"},3000);
+  const draw=finishMatch(makeMatch(setup,1000),{winner:null,reason:"agreed"},3000);
+  const timeout=flag(makeMatch(setup,1000),61000);
+  assert.deepEqual(mate.ended,{winner:"b",reason:"mate"});
+  for(const match of [mate,resigned,draw,timeout]){
+    items.clear();
+    assert.equal(writeStore("match",match),true);
+    const restored=savedMatch();
+    assert.ok(restored);
+    assert.deepEqual(restored.ended,match.ended);
+    assert.equal(replay(restored.start,restored.moves).fen(),replay(match.start,match.moves).fen());
+    assert.deepEqual(flag(restored,999999).clock,match.clock);
+    assert.equal(playMove(restored,"a2a3",999999),restored);
+    saveGame(restored);saveGame(restored);
+    assert.equal(readArchive().length,1);
+  }
+  writeStore("match",null);
+  assert.equal(savedMatch(),null);
+});

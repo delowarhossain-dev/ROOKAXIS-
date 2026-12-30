@@ -41,6 +41,11 @@ type Touch = {
   id:number;from:Square;x:number;y:number;wasSelected:boolean;dragging:boolean;
 };
 type Table=Awaited<ReturnType<typeof makeTable>>;
+function disposeTable(api:RefObject<Table|null>){
+  const table=api.current;api.current=null;
+  // Context loss can also break disposal; the Classic board must still render.
+  try {table?.dispose();}catch{}
+}
 
 function TableView({state,api,ready,project}:{state:SceneState;api:RefObject<Table|null>;ready:(state:boolean|null)=>void;project:(p:Projection)=>void}){
   const root=useRef<HTMLCanvasElement>(null);
@@ -50,7 +55,7 @@ function TableView({state,api,ready,project}:{state:SceneState;api:RefObject<Tab
   useEffect(()=>{
     let live=true;
     const node=root.current!;
-    const failed=()=>{if(live){api.current?.dispose();api.current=null;ready(false);}};
+    const failed=()=>{if(live){disposeTable(api);ready(false);}};
     node.addEventListener("webglcontextlost",failed);
     import("@/lib/table").then(async m=>{
       if(!live)return;
@@ -62,11 +67,17 @@ function TableView({state,api,ready,project}:{state:SceneState;api:RefObject<Tab
     }).catch(failed);
     return ()=>{
       live=false;node.removeEventListener("webglcontextlost",failed);
-      api.current?.dispose();api.current=null;
+      disposeTable(api);
       ready(null);
     };
   },[ready,project,api]);
-  useEffect(()=>{api.current?.update(frame.current,!reduced);},[state,reduced,api]);
+  useEffect(()=>{
+    try {api.current?.update(frame.current,!reduced);}
+    catch {
+      // A lost renderer must not take the result screen or playable 2D board down.
+      disposeTable(api);ready(false);
+    }
+  },[state,reduced,api,ready]);
   return <canvas ref={root} aria-hidden="true" className="table-models"/>;
 }
 

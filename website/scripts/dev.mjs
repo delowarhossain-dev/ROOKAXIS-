@@ -8,6 +8,9 @@ import { createChessMind } from "./chessmind/service.mjs";
 // A separate local socket leaves Next's fast refresh endpoint untouched.
 const host="127.0.0.1";
 const args=process.argv.slice(2);
+// Turbopack can abort the process on Windows with a stale task reference.
+// Keep local games available using the stable compiler unless explicitly selected.
+if(!args.some(arg=>["--webpack","--turbopack","--turbo"].includes(arg)))args.push("--webpack");
 const option=args.findIndex(v=>v==="-p"||v==="--port");
 const port=Number(option<0?process.env.PORT:args[option+1])||3000;
 const base=(process.env.NEXT_PUBLIC_BASE_PATH||"").trim().replace(/\/+$/,"");

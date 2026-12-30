@@ -12,7 +12,7 @@ import ChessPieceSvg from "../ChessPieceSvg";
 import { Modal, CopyButton } from "../Common";
 import { usePreferences } from "../Preferences";
 import { useDesk } from "./DeskContext";
-import { Confirmation, Frame, Player, Travel } from "./controls";
+import { Confirmation, Frame, GameResult, Player, Travel } from "./controls";
 import "./platform.css";
 
 function fresh(id:Variant,index=518):VariantGame{return {v:1,id,start:variantFen(initialVariant(id,index)),moves:[],date:Date.now()};}
@@ -69,7 +69,14 @@ export default function Variants(){
       {(["white","black"] as const).map(side=><div key={side} className="pocket-row" aria-label={side+" reserve"}><span>{side==="white"?t("White","সাদা"):t("Black","কালো")}</span>{roles.map(([role,symbol])=><button key={role} disabled={past||!!end||pos.turn!==side||!pos.pockets![side][role]} aria-pressed={pos.turn===side&&drop===role} aria-label={side+" "+role+" reserve "+pos.pockets![side][role]} onClick={()=>pick(drop===role?null:role)}><ChessPieceSvg piece={side==="white"?symbol.toUpperCase():symbol} size={28}/><b>{pos.pockets![side][role]}</b></button>)}</div>)}
       {drop&&<button className="slim-link" onClick={()=>pick(null)}>{t("Cancel drop","বসানো বাতিল")}</button>}
     </div>}
-    {end&&<div className="variant-result" role="status"><strong>{end.winner==="white"?t("White wins","সাদার জয়"):end.winner==="black"?t("Black wins","কালোর জয়"):t("Draw","ড্র")}</strong><span>{end.reason==="goal"?t("Variant objective reached","ভ্যারিয়েন্টের লক্ষ্য পূর্ণ"):end.reason==="mate"?t("Checkmate","কিস্তিমাত"):end.reason==="resign"?t("Resignation","হার মেনে নিয়েছেন"):end.reason==="agreed"?t("By agreement","সম্মতিতে"):end.reason==="repetition"?t("Threefold repetition","একই অবস্থান তিনবার"):end.reason==="fifty"?t("Fifty-move rule","পঞ্চাশ চালের নিয়ম"):end.reason==="material"?t("Insufficient material","পর্যাপ্ত ঘুঁটি নেই"):t("Stalemate","স্টেলমেট")}</span></div>}
+    {end&&<GameResult id={record.id+"-"+record.date} white={t("White","সাদা")} black={t("Black","কালো")} plies={record.moves.length} result={{
+      title:end.winner==="white"?t("White wins","সাদার জয়"):end.winner==="black"?t("Black wins","কালোর জয়"):t("Draw","ড্র"),
+      score:end.winner==="white"?"1–0":end.winner==="black"?"0–1":"½–½",
+      description:end.reason==="goal"?t("Variant objective reached","ভ্যারিয়েন্টের লক্ষ্য পূর্ণ"):end.reason==="mate"?t("Checkmate","কিস্তিমাত"):end.reason==="resign"?t("Resignation","হার মেনে নিয়েছেন"):end.reason==="agreed"?t("By agreement","সম্মতিতে"):end.reason==="repetition"?t("Threefold repetition","একই অবস্থান তিনবার"):end.reason==="fifty"?t("Fifty-move rule","পঞ্চাশ চালের নিয়ম"):end.reason==="material"?t("Insufficient material","পর্যাপ্ত ঘুঁটি নেই"):t("Stalemate","স্টেলমেট")
+    }}>
+      <button className="desk-button highlight" onClick={start}>{t("Play again","আবার খেলুন")}</button>
+      <button className="desk-button" onClick={()=>saveText(variantPgn(record),"rookaxis-"+record.id+".pgn","application/x-chess-pgn")}><ArrowDownToLine size={16}/>{t("Download PGN","PGN ডাউনলোড")}</button>
+    </GameResult>}
     <div className="variant-moves" lang="en" aria-label={t("Moves","চাল")}>{full.sans.map((san,i)=><button key={i} aria-current={count===i+1?"step":undefined} onClick={()=>{seek(i+1);pick(null);}}><small>{i%2===0?(Math.floor(i/2)+1)+".":"…"}</small>{san}</button>)}</div>
     {past&&<button className="desk-button highlight" onClick={()=>{seek(null);pick(null);}}>{t("Return to game","খেলায় ফিরুন")}</button>}
     <div className="desk-pair"><button className="desk-button" disabled={!record.moves.length} onClick={()=>{setRecord({...record,moves:record.moves.slice(0,-1),resigned:undefined,agreed:undefined});seek(null);pick(null);}}><Undo2 size={16}/>{t("Undo","ফিরিয়ে নিন")}</button><button className="desk-button" onClick={()=>{edit(variantFen(pos));show(true);fail("");}}><Upload size={16}/>FEN / JSON</button></div>
