@@ -59,6 +59,25 @@ test("a film steps, pauses, changes crop and hands its exact position back to An
   expect(errors).toEqual([]);
 });
 
+test("a film beginning with Black keeps the move numbers and en passant after a trim",async ({page})=>{
+  const errors = errorsFor(page);
+  await fallback(page);
+  await page.goto("play/?mode=analysis&replay=passing");
+  const dialog = screen(page);
+  await expect(dialog).toContainText("3D unavailable",{timeout:15000});
+  const next = dialog.getByRole("button",{name:"Next move",exact:true});
+  await next.click();
+  await expect(dialog.locator(".screen-subtitle")).toContainText("24… d5");
+  await dialog.getByLabel("First move").selectOption("2");
+  await next.click();
+  await expect(dialog.locator(".screen-subtitle")).toContainText("25. exd6#");
+  await dialog.getByRole("button",{name:/Study this position/}).click();
+  await expect(page.locator('[data-square="d5"]')).toHaveAccessibleName("Empty d5");
+  await expect(page.locator('[data-square="d6"]')).toHaveAccessibleName("White pawn d6");
+  await expect(page.locator('[data-square="a5"]')).toHaveAccessibleName("White rook a5");
+  expect(errors).toEqual([]);
+});
+
 test("resignation, including a zero-move game, keeps the result and a playable saved film",async ({page})=>{
   const errors = errorsFor(page);
   await fallback(page);

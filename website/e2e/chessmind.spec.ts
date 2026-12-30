@@ -70,6 +70,34 @@ test("a film leads to real on-device Stockfish and a reversible, playable line",
   expect(errors).toEqual([]);
 });
 
+test("the en passant film preserves the one-turn capture through training, analysis and ChessMind", async ({page,baseURL}) => {
+  const {play,apiCalls,errors} = await publicStudy(page,baseURL!);
+  const passing = filmLessons.find(lesson => lesson.slug === "passing")!;
+  await page.goto(play+"?mode=training&n=6");
+  await expect(page.locator(".lesson-panel h2")).toContainText(passing.title[0]);
+  const tile = (square:string) => page.locator('[data-square="'+square+'"]');
+  await expect(tile("d5")).toHaveAccessibleName("Black pawn d5");
+  await tile("e5").click();
+  await expect(tile("d6")).toHaveAccessibleName("Empty d6, legal move");
+  await tile("d6").click();
+  await expect(page.locator(".lesson-line")).toHaveText("exd6#");
+  await expect(tile("d5")).toHaveAccessibleName("Empty d5");
+  await expect(tile("d6")).toHaveAccessibleName("White pawn d6");
+  await page.getByRole("button",{name:"Analyse the full line"}).click();
+  await expect(page.locator(".fen-row code")).toHaveText(lessonStart(passing));
+  await page.getByRole("button",{name:/Ask ChessMind/}).click();
+  await page.getByRole("button",{name:"Explain position"}).click();
+  const line = page.locator(".mind-lines button").first();
+  await expect(line).toContainText("exd6#",{timeout:20000});
+  await expect(page.locator(".mind-prose")).toContainText("takes the pawn on d5 en passant");
+  await expect(page.locator(".mind-prose")).toContainText("the rook on a5 checks the king on h5");
+  await line.click();
+  await expect(tile("d5")).toHaveAccessibleName("Empty d5");
+  await expect(page.locator(".mind-steps")).toContainText("Checkmate.");
+  expect(apiCalls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the same film can be restored after a reset or import, without an old answer",async({page,baseURL})=>{
   const {play,errors} = await publicStudy(page,baseURL!);
   await page.goto(play+"?mode=coach&n=3");

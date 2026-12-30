@@ -47,6 +47,15 @@ for (const lesson of filmLessons) test("film study poses match the rules in both
     assert.equal(reel.shots[0].move.promotion, "n");
     assert.equal(reel.final.filter(m => m.type === "n").length, 2);
   }
+  if (lesson.slug === "passing") {
+    assert.deepEqual(reel.shots.map(notationFor), ["24… d5", "25. exd6#"]);
+    assert.equal(reel.shots[1].taken, "d5");
+    assert.equal(reel.shots[1].move.to, "d6");
+    assert.equal(reel.shots[1].move.isEnPassant(), true);
+    const clip = direct(reel.shots.map(shot => shot.move), [], 1);
+    assert.equal(notationFor(clip.shots[0]), "25. exd6#");
+    exact(clip);
+  }
 });
 
 test("castling animates both rooks and kings with the correct files", () => {

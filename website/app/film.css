@@ -16,7 +16,7 @@
 .film-intro h2 .em { white-space:nowrap; font-weight:400; }
 .film-intro p { max-width:26em; color:#a9b69f; font-size:14px; line-height:1.65; }
 
-.film-programme { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.film-programme { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
 .film-programme button {
   display:flex; position:relative; gap:15px; align-items:baseline; text-align:left;
   padding:20px 22px; border-top:1px solid #a1b08a45; color:#b0beaa;
@@ -120,6 +120,9 @@
 .film-intro h2:lang(bn) .em { font-family:var(--bengali); font-style:normal; }
 .film-intro p:lang(bn) { font-size:16px; }
 .film-modal:lang(bn) .modal-head h2 { font-family:var(--bengali); line-height:1.5; }
+@media(max-width:1220px) {
+  .film-programme button { padding:17px 14px; gap:10px; }
+}
 @media(max-width:1000px) {
   .film-intro { align-items:start; flex-direction:column; gap:20px; }
   .film-intro p { max-width:33em; }
@@ -135,7 +138,8 @@
   .film-intro { padding:26px 0; gap:14px; }
   .film-intro h2 { font-size:clamp(35px,7.5vw,56px); }
   .film-intro p { font-size:13px; max-width:27em; }
-  .film-programme button { gap:9px 3px; padding:12px 8px 14px; }
+  .film-programme { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .film-programme button { gap:7px 3px; padding:11px 10px 14px; }
   .film-programme .mono { font-size:9px; }
   .film-programme strong { font-size:14px; line-height:1.22; text-wrap:balance; }
   .film-programme strong:lang(bn) { line-height:1.45; }

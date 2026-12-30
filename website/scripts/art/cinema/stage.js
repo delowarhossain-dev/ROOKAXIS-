@@ -11,7 +11,7 @@ export const position = sq => new T.Vector3(sq.charCodeAt(0)-100.5,0,4.5-Number(
 
 // Geometry and material instance caches live for the whole shoot. Camera,
 // position, lights and the moving man depend only on the requested time.
-export async function createStage(width,height) {
+export async function createStage(width,height,install) {
   const scene = new T.Scene();
   const screen = new T.WebGLRenderer({
     alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:"high-performance"
@@ -23,6 +23,7 @@ export async function createStage(width,height) {
   await Promise.all(Object.entries(roles).map(async ([id,name]) => { templates[id]=await loadPiece(name); }));
   const studio = atelier();
   scene.add(studio.board);
+  const effect = install?.({scene,templates,studio,width,height,scales,position});
   const cast = new T.Group(), marks = new T.Group();
   scene.add(cast,marks);
   const pool = {}, cursor = {};
@@ -35,6 +36,7 @@ export async function createStage(width,height) {
     return m;
   });
   function clear() {
+    effect?.clear();
     for(const key in cursor) cursor[key]=0;
     cast.children.forEach(obj=>obj.visible=false);
     marksPool.forEach(obj=>obj.visible=false);
@@ -58,6 +60,7 @@ export async function createStage(width,height) {
     const {group,model,shade}=part;
     group.position.copy(sq?position(sq):new T.Vector3());
     group.visible=true;
+    model.visible=true;
     model.position.set(0,0,0);
     model.scale.setScalar(scales[type]);
     model.rotation.set(0,type==="n"?(color==="b"?Math.PI:0)-.19:0,0);
@@ -76,8 +79,12 @@ export async function createStage(width,height) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
-  const frame = () => { screen.render(scene,camera); return screen.domElement; };
-  function sculpture(type,color,{turn=0,tilt=0,drop=0,...lens}={}) {
+  function frame(focus) {
+    if(focus) effect.pull(screen,scene,camera,focus);
+    else screen.render(scene,camera);
+    return screen.domElement;
+  }
+  function sculpture(type,color,{turn=0,tilt=0,drop=0,fx,...lens}={}) {
     clear();
     studio.board.visible=false;
     const {model,shade}=man(type,color);
@@ -85,13 +92,17 @@ export async function createStage(width,height) {
     model.position.y=drop;
     model.scale.setScalar(1);
     model.rotation.set(0,turn,tilt);
+    if(fx){
+      model.visible=false;
+      effect.draw({...fx,turn,tilt,drop});
+    }
     view({look:[0,1.6,0],radius:6,elev:5,...lens});
     return frame();
   }
-  function game({ply=0,action=null,progress=1,choice="",marks:lights=[],hide=[],...lens}) {
+  function game({ply=0,action=null,progress=1,choice="",marks:lights=[],hide=[],fx,focus,...lens}) {
     clear();
     studio.board.visible=true;
-    studio.theme(score.slug==="queen"?"sage":"slate");
+    studio.theme(score.slug==="passing"?"sand":score.slug==="queen"?"sage":"slate");
     view(lens);
     let pieces=choice ? score.choices[choice].men : score.positions[ply];
     let move=action===null ? null : score.moves[action];
@@ -99,7 +110,7 @@ export async function createStage(width,height) {
     for (const piece of pieces) {
       const {square,type,color}=piece;
       if(hide.includes(square))continue;
-      const onTarget = move && move.to===square;
+      const onTarget = move && move.taken===square;
       if(onTarget && progress>=.57) continue;
       const {group,model,shade}=man(type,color,square);
       if (move && move.from===square) {
@@ -121,6 +132,7 @@ export async function createStage(width,height) {
         shade.scale.multiplyScalar(1-f);
       }
     }
+    if(fx)effect.draw(fx);
     lights.forEach(([square,opacity,color],index)=>{
       const m=marksPool[index];
       m.visible=opacity>0;
@@ -129,7 +141,7 @@ export async function createStage(width,height) {
       m.material.color.setHex(color??0xbef949);
       m.material.opacity=clamp(opacity);
     });
-    return frame();
+    return frame(focus);
   }
   function project(sq,y=.013,x=0,z=0) {
     const p=position(sq);

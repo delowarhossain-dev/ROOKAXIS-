@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Clapperboard, Crosshair, Heart, RotateCcw, Timer, Trophy, Zap } from "lucide-react";
 import { Chess, parseMove, type PlayMove } from "@/lib/chess";
 import { lineFor, puzzles } from "@/lib/study";
+import { filmLessons } from "@/lib/film-lessons";
 import { answerRun, runExpired, startRun, validScores, type PuzzleRun, type RunScore } from "@/lib/training";
 import { readStore, writeStore } from "@/lib/storage";
 import Board from "../Board";
@@ -76,7 +77,7 @@ function Coordinates(){
 export default function Training({ number }: { number: number }) {
   const {t} = usePreferences();
   const {navigate} = useDesk();
-  const current = number >= 0 && number <= 5 ? number : 0;
+  const current = Number.isInteger(number) && number >= 0 && number < 3 + filmLessons.length ? number : 0;
   const tabs = [
     { Icon: Zap, name: t("Tactics sprint", "ট্যাকটিক্স স্প্রিন্ট") },
     { Icon: Crosshair, name: t("Coordinates", "ঘর চেনা") },

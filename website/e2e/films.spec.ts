@@ -7,7 +7,7 @@ async function canPlay(page: Page) {
   return page.evaluate(() => !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"'));
 }
 
-test("films are opt-in, addressable and linked to each of the three playable boards", async ({page, isMobile, request}) => {
+test("films are opt-in, addressable and linked to each playable board", async ({page, isMobile, request}) => {
   const movies: string[] = [];
   page.on("request", req => { if (req.url().endsWith(".mp4")) movies.push(req.url()); });
   await page.goto("?film=fourth#film");
@@ -30,7 +30,7 @@ test("films are opt-in, addressable and linked to each of the three playable boa
   }
   expect(movies).toEqual([]);
   await page.locator(".film-play-board a").first().click();
-  await expect(page.locator(".lesson-panel h2")).toContainText(films.square.title[0]);
+  await expect(page.locator(".lesson-panel h2")).toContainText(films[filmOrder.at(-1)!].title[0]);
   await page.locator(".lesson-panel a").click();
   await expect(page.locator(".film-programme button").last()).toHaveAttribute("aria-pressed","true");
 });

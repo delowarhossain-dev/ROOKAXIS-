@@ -21,7 +21,7 @@ test("only a Pages host without a configured study service runs browser coaching
   assert.equal(usesDeviceStudy("chess.example.org"),false);
 });
 
-test("all three films yield verified SAN with reversible positions and no policy prediction", async () => {
+test("all films yield verified SAN with reversible positions and no policy prediction", async () => {
   for (const lesson of filmLessons) {
     const fen = lessonStart(lesson);
     const board = new Chess(fen);
@@ -58,6 +58,23 @@ test("bilingual coaching identifies the only legal reply and the stalemate alter
   assert.ok(plan.coaching.sources.every(row=>/[\u0980-\u09ff]/.test(row.title)));
   const explain = await deviceStudy(new Chess(fourth),engine,"bn","explain",signal);
   assert.doesNotMatch(explain.coaching.paragraphs.join(" "),/তুলনা করুন/);
+});
+
+test("en passant coaching follows the removed pawn and the real checker for either colour", () => {
+  const fen = lessonStart(filmLessons.find(v => v.slug === "passing")!);
+  const english = describeStep(fen,"e5d6");
+  assert.match(english,/exd6# takes the pawn on d5 en passant.*e5 lands on d6.*only on this turn/);
+  assert.match(english,/rook on a5 checks the king on h5.*Checkmate/);
+  assert.match(describeStep(fen,"e5d6","bn"),/এন পাসাঁ.*d5.*d6.*a5-এর নৌকা h5-এ.*কিস্তিমাত/);
+  const black = "8/8/8/6PP/r2Pp2K/8/6k1/8 b - d3 0 23";
+  assert.match(describeStep(black,"e4d3"),/pawn on d4 en passant.*rook on a4 checks the king on h4.*Checkmate/);
+  const check = describeStep("8/8/8/R2pP2k/8/8/8/7K w - d6 0 25","e5d6");
+  assert.match(check,/en passant.*rook on a5 checks the king/);
+  assert.doesNotMatch(check,/Checkmate/);
+  const quiet = describeStep("7k/8/8/R2pP3/8/8/8/7K w - d6 0 25","e5d6");
+  assert.match(quiet,/en passant/);
+  assert.doesNotMatch(quiet,/check/i);
+  assert.equal(describeStep(fen.replace(" d6 ", " - "),"e5d6"),"");
 });
 
 test("a mating net uses the actual checker, including a discovered check, and drops opening advice",()=>{

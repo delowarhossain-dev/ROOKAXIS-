@@ -63,19 +63,19 @@ async function connect(player,gameId){
 
 try{
   for(const path of ['/','/play/']){const response=await fetch(origin+path);assert.ok(response.ok);assert.match(await response.text(),/<html/);}
-  for(const film of ['queen','fourth','rookaxis']) for(const cut of ['','-portrait']){
+  for(const film of ['queen','fourth','rookaxis','passing']) for(const cut of ['','-portrait']){
     const path='/studio/'+film+cut+'.mp4';
     const response=await fetch(origin+path,{headers:{Range:'bytes=0-31'}});
     assert.equal(response.status,206);assert.match(response.headers.get('content-type'),/video\/mp4/);
     const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.length,32);assert.equal(bytes.toString('ascii',4,8),'ftyp');
   }
-  for(const title of ['queen','fourth','film']) for(const locale of ['en','bn']){
+  for(const title of ['queen','fourth','film','passing']) for(const locale of ['en','bn']){
     const response=await fetch(origin+'/studio/'+title+'-'+locale+'.vtt');
     assert.ok(response.ok);assert.match(response.headers.get('content-type'),/text\/vtt/);
     assert.match(await response.text(),/^WEBVTT/);
   }
   const model=await fetch(origin+'/studio/knight.glb');assert.ok(model.ok);assert.equal(Buffer.from(await model.arrayBuffer()).toString('ascii',0,4),'glTF');
-  assert.equal((await fetch(origin+'/.data/platform/postgres/PG_VERSION')).status,404);check('routes, six film streams, captions and 3D asset served; private data inaccessible');
+  assert.equal((await fetch(origin+'/.data/platform/postgres/PG_VERSION')).status,404);check('routes, eight film streams, captions and 3D asset served; private data inaccessible');
   assert.equal((await(new Client()).api('/api/v1/health')).ok,true);
   const a=await player('white'),b=await player('black');check('two accounts registered, emailed and verified');
   await a.client.api('/api/v1/profile',{bio:'Local release rehearsal',country:'BD',locale:'bn'},'PATCH');

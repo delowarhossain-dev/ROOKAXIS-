@@ -1,10 +1,10 @@
 # Rookaxis film studies
 
-Two original chess shorts share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
+Three original chess shorts share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
 
 ## Shot list
 
-Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
+Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js) or [passing.js](passing.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
 
 | The price of a queen | Picture and sound |
 | --- | --- |
@@ -26,7 +26,20 @@ Times are in seconds. [beats.json](beats.json) is the edit list for both aspect 
 | 16.55–21.45 | The knight promotion ends in checkmate. |
 | 21.45–28 | Trace the check from f8 to h7 and return to the knight. |
 
-The longer film uses the line `1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#`. The short starts at `8/4NPBk/5K2/8/8/8/8/8 w - - 0 1`. The builder replays SAN with chess.js and verifies the four promotions against the rules. The [lesson definitions](../../../lib/film-lessons.ts) remain the source of truth.
+| The vanishing pawn | Picture and sound |
+| --- | --- |
+| 0–7.8 | A pawn gathers from dust. Focus moves along the fifth rank from the stationary rook to its own pawn. |
+| 7.8–11.4 | Black plays 24…d5. The camera marks the square the pawn crossed. |
+| 11.4–15.4 | White to move. Start lesson 6 before the reveal. |
+| 15.4–19.2 | The ghost on d6 marks the one-turn capture right. |
+| 19.2–26.8 | White lands on d6. Black’s pawn dissolves on d5. Two clicks mark the cleared squares. |
+| 26.8–32.6 | Follow the open rook line from a5 to h5. |
+| 32.6–41.2 | Show the squares guarded by the white king and blocked by Black’s own pawns. Confirm the mate. |
+| 41.2–46 | Return to the rook and invite the viewer to play. |
+
+The last film begins at `8/3p2K1/8/R3P2k/6pp/8/8/8 b - - 0 24`. After `24…d5` the builder checks for the en passant target and the unique mate `25. exd6#`. [dust.js](dust.js) samples the pawn’s triangles by surface area and binds 40,800 particles to the same plane as the lacquer cut. [lens.js](lens.js) uses scene depth and a 21-tap disk for the focus pulls. The WebGL passes run during production only.
+
+The longer film uses the line `1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#`. The promotion film starts at `8/4NPBk/5K2/8/8/8/8/8 w - - 0 1`. The builder replays SAN with chess.js and verifies the four promotions against the rules. The [lesson definitions](../../../lib/film-lessons.ts) remain the source of truth.
 
 ## Inputs and rights
 
@@ -37,7 +50,7 @@ The longer film uses the line `1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 B
 
 ## Reproduction
 
-Work from the website directory. The published site only needs the checked-in assets. For production, use a Chrome installation with WebGL, the website dependencies, Python with NumPy, Pillow and Playwright, and FFmpeg with libx264 and ffprobe on PATH. The renderer also accepts `FFMPEG` and `FFPROBE` executable paths.
+Work from the website directory. The published site only needs the checked-in assets. For production, use Node with native `node:module` `stripTypeScriptTypes` (tested with Node 26.15.1), a Chrome installation with WebGL, the website dependencies, Python with NumPy, Pillow and Playwright, and FFmpeg with libx264 and ffprobe on PATH. The renderer also accepts `FFMPEG` and `FFPROBE` executable paths.
 
 ```sh
 npm ci
@@ -54,7 +67,7 @@ $env:ROOMS_DATABASE='cinema/rooms.sqlite'
 npm run dev -- --webpack -p 3000
 ```
 
-In a second terminal, capture the screens and check the report before preparing the edit. To build only the underpromotion film, omit the capture and pass `--film fourth` to the renderer.
+In a second terminal, capture the screens and check the report before preparing the edit. For a standalone short, omit the capture and pass `--film fourth` or `--film passing` to each sound and renderer command. The default `--film all` processes all three. The renderer also accepts `--film both` for the earlier pair.
 
 ```sh
 node scripts/art/cinema/capture.cjs
@@ -63,7 +76,7 @@ python -B scripts/art/cinema/render.py --mode proof
 python -B scripts/art/cinema/render.py --mode animatic
 ```
 
-The four generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
+The six generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait,passing,passing-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
 
 ```sh
 python -B scripts/art/cinema/render.py --mode render

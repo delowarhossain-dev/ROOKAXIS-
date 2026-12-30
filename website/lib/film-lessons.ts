@@ -56,6 +56,16 @@ export const filmLessons: FilmLesson[] = [
     ],
     clues: [puzzles[0].clue, ["Give a knight check from f7.", "f7 থেকে ঘোড়া দিয়ে চেক দিন।"]],
     ending: puzzles[0].lesson
+  },
+  {
+    slug: "passing",
+    title: films.passing.title,
+    start: "8/3p2K1/8/R3P2k/6pp/8/8/8 b - - 0 24",
+    leadIn: ["d5"],
+    san: ["exd6#"],
+    prompts: [["Black played 24…d5. How can your rook give mate without moving?", "কালো ২৪…d5 খেলেছে। নৌকা না সরিয়েই কীভাবে নৌকার চেকে মাত দেবেন?"]],
+    clues: [["Which square did the pawn cross? Your e5 pawn can capture there only on this turn.", "বোড়েটি কোন ঘর পেরিয়ে এসেছে? শুধু এই চালেই আপনার e5-এর বোড়ে সেই ঘরে গিয়ে ওকে নিতে পারে।"]],
+    ending: ["En passant takes the pawn on d5 while your pawn lands on d6. Both d5 and e5 clear, so the rook on a5 checks h5. Your king guards g6 and h6. Black’s own pawns block g4 and h4.", "এন পাসাঁ চালে সাদা বোড়ে d6-এ যায় আর কালোর d5-এর বোড়ে উঠে যায়। d5 ও e5 খালি হওয়ায় a5-এর নৌকা h5-এ চেক দেয়। আপনার রাজা g6 ও h6 পাহারা দিচ্ছে। কালোর নিজের বোড়ে g4 আর h4 আটকে রেখেছে।"]
   }
 ];
 

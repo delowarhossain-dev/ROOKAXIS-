@@ -69,6 +69,20 @@ export function describeStep(fen, uci, locale = "en") {
         san+" দিলে "+enemyKing+"-এ কিস্তিমাত। "+alternatives+" দিলে রাজার কোনো চাল থাকে না, কিস্তিও হয় না। সবগুলোতেই স্টেলমেট।");
     }
   }
+  if (move.isEnPassant()) {
+    const removed = to[0]+from[1];
+    const details = [t(san+" takes the pawn on "+removed+" en passant. The pawn from "+from+" lands on "+to+". This capture is available only on this turn.",
+      san+" এন পাসাঁ চালে "+removed+"-এর বোড়ে উঠে যায়। "+from+"-এর বোড়ে গিয়ে বসে "+to+"-এ। এই সুযোগ কেবল এই চালেই আছে।")];
+    if (board.isCheck()) {
+      const attackers = board.attackers(enemyKing,move.color).map(sq =>
+        t("the "+piece(board.get(sq).type)+" on "+sq,sq+"-এর "+piece(board.get(sq).type)));
+      details.push(t("With "+from+" and "+removed+" clear, "+attackers.join(" and ")+(attackers.length===1?" checks":" check")+" the king on "+enemyKing+".",
+        from+" আর "+removed+" খালি হওয়ায় "+attackers.join(" ও ")+" "+enemyKing+"-এ রাজাকে কিস্তি দেয়।"));
+      if (mates) details.push(t("Checkmate.","কিস্তিমাত।"));
+      else if (board.moves().length===1) details.push(t("The only reply is "+board.moves()[0]+".","একমাত্র জবাব "+board.moves()[0]+"।"));
+    } else if (board.isStalemate()) details.push(t("Stalemate.","স্টেলমেট।"));
+    return details.join(" ");
+  }
   if (mates) return t(san+" is checkmate. There is no legal way to remove the check on "+enemyKing+".",
     san+" কিস্তিমাত। "+enemyKing+"-এর কিস্তি সরানোর কোনো বৈধ উপায় নেই।");
   if (board.isStalemate()) return t(san+" is stalemate. The opponent has no move and is not in check.",
@@ -80,8 +94,6 @@ export function describeStep(fen, uci, locale = "en") {
     san+" দেওয়ার পর একটিই বৈধ জবাব আছে, "+replies[0]+"।");
   if (board.isCheck()) return t(san+" checks the king on "+enemyKing+". There are "+replies.length+" legal replies.",
     san+" দিয়ে "+enemyKing+"-এ কিস্তি। "+replies.length+"টি বৈধ জবাব আছে।");
-  if (move.isEnPassant()) return t(san+" takes the pawn on "+to[0]+from[1]+" en passant.",
-    san+" এন পাসাঁ চালে "+to[0]+from[1]+"-এর বোড়ে খাওয়া যায়।");
   if (move.isKingsideCastle() || move.isQueensideCastle()) {
     const rook = (move.isKingsideCastle() ? "f" : "d") + to[1];
     return t(san+" moves the king to "+to+" and the rook to "+rook+".",san+" চালে রাজা "+to+" আর নৌকা "+rook+"-এ যায়।");

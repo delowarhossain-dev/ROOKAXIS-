@@ -2,21 +2,20 @@
 import fs from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { Chess } from "chess.js";
-import { createRequire } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import assert from "node:assert/strict";
 
 const source = dirname(fileURLToPath(import.meta.url));
 const root = resolve(source, "../../..");
 const require = createRequire(import.meta.url);
 const { filmLessons } = require(join(root, "lib/film-lessons.ts"));
+const { films } = require(join(root, "lib/films.ts"));
 const out = join(root, "output/cinema");
-const short = process.argv.includes("--fourth");
 const phone = process.argv.includes("--portrait");
-const slug = short ? "fourth" : "queen";
+const slug = process.argv.includes("--passing") ? "passing" : process.argv.includes("--fourth") ? "fourth" : "queen";
 const lesson = filmLessons.find(v => v.slug === slug);
-const dest = join(out, (short ? "fourth" : "master") + (phone ? "-portrait" : ""));
+const dest = join(out, (slug === "queen" ? "master" : slug) + (phone ? "-portrait" : ""));
 const width = phone ? 960 : 1920, height = phone ? 1200 : 1080;
 const dir = path => fs.mkdirSync(path, { recursive: true });
 const write = (name, value) => {
@@ -31,17 +30,23 @@ const san = [...lesson.leadIn, ...lesson.san];
 const game = new Chess(lesson.start);
 const state = () => game.board().flat().filter(Boolean);
 const positions = [state()];
-const moves = san.map((v,i) => {
-  if (!short && v === "Ke7") assert.deepEqual(game.moves(),["Ke7"]);
+const moves = san.map(v => {
+  if (slug === "queen" && v === "Ke7") assert.deepEqual(game.moves(),["Ke7"]);
+  if (slug === "passing" && v === "exd6#") {
+    assert.deepEqual(game.moves().filter(s => s.endsWith("#")), [v]);
+    assert.equal(game.fen().split(" ")[3], "d6");
+  }
+  const number = game.moveNumber();
   const move = game.move(v,{strict:true});
   assert.equal(move.san,v);
   positions.push(state());
   return {from:move.from,to:move.to,type:move.piece,color:move.color,
-    promotion:move.promotion,san:move.san,number:Math.floor(i/2)+1};
+    taken:move.isEnPassant() ? move.to[0]+move.from[1] : move.captured ? move.to : undefined,
+    promotion:move.promotion,san:move.san,number};
 });
 assert(game.isCheckmate());
 const choices = {};
-if (short) {
+if (slug==="fourth") {
   for (const type of ["q","r","b","n"]) {
     const trial = new Chess(lesson.start);
     const move = trial.move({from:"f7",to:"f8",promotion:type});
@@ -50,15 +55,15 @@ if (short) {
   }
 }
 const schedule = JSON.parse(fs.readFileSync(join(source,"beats.json"),"utf-8"))[slug];
-assert.equal(schedule.contacts.length,short?4:moves.length);
+assert.equal(schedule.contacts.length,slug==="fourth"?4:moves.length);
 const {duration} = schedule;
-const info = {slug,width,height,duration,positions,moves,choices,schedule,phone};
+assert.equal(duration,films[slug].seconds);
+const info = {slug,width,height,duration,positions,moves,choices,schedule,phone,title:lesson.title[0]};
 write("score.js","export default "+JSON.stringify(info)+";\n");
 for (const name of ["studio-set","sculpture"]) {
   const code = fs.readFileSync(join(root,"lib",name+".ts"),"utf8")
     .replace('import { withBasePath } from "./config";','const withBasePath = path => "."+path;');
-  const options={target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext};
-  write(name+".js",ts.transpileModule(code,{compilerOptions:options}).outputText);
+  write(name+".js",stripTypeScriptTypes(code));
 }
 for (const name of ["king","queen","rook","bishop","knight","pawn"]) {
   copy(join(root,"public/studio",name+".glb"),"studio/"+name+".glb");
@@ -76,8 +81,10 @@ for (const [name,path] of Object.entries({
   mono:"@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"
 })) copy(join(root,"node_modules",path),name+".woff2");
 copy(join(root,"output/tools/cinema/node_modules/gsap/dist/gsap.min.js"),"gsap.min.js");
-for (const file of ["stage.js","edit.js","graphics.js"]) copy(join(source,file),file);
-if (!short) for (const file of fs.readdirSync(join(out,"captures")).filter(v=>v.endsWith(".png")))
+for (const file of ["stage.js","graphics.js"]) copy(join(source,file),file);
+copy(join(source,slug==="passing"?"passing.js":"edit.js"),"edit.js");
+if (slug==="passing") for (const name of ["dust.js","lens.js"]) copy(join(source,name),name);
+if (slug==="queen") for (const file of fs.readdirSync(join(out,"captures")).filter(v=>v.endsWith(".png")))
   copy(join(out,"captures",file),"captures/"+file);
 const audio = join(out,slug+".wav");
 if (fs.existsSync(audio)) copy(audio,"foley.wav");

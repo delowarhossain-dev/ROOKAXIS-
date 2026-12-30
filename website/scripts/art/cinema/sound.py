@@ -1,4 +1,5 @@
 """Original stereo foley. Synthesize from impact modes and filtered air, no samples."""
+import argparse
 import json
 import wave
 from pathlib import Path
@@ -92,6 +93,31 @@ class Room:
         y += 1.43*np.sin(TAU*(40*t+.985*(1-np.exp(-t/.016))))*np.exp(-t/.136)
         self.lay(at,level*y*(1-np.exp(-t/.008)))
 
+    def dust(self, at, length, level=1, reverse=False):
+        # Individual grains bounce on the wood, then scatter across the field.
+        # Read each little envelope backwards for the pawn forming in the titles.
+        t = clock(.056)
+        for _ in range(round(475*length)):
+            progress = self.rng.beta(2.8,3.3)
+            pan = (.15 + self.rng.uniform(-1,1)*(.13+progress*.7))
+            onset = at + length * (1-progress if reverse else progress)
+            k = self.rng.uniform(1340,7340)
+            attack = 1-np.exp(-t/.00016)
+            lifetime = self.rng.uniform(.001,.006)
+            sound = np.sin(TAU*k*t) + .47*np.sin(TAU*1.631*k*t)
+            sound += .62*self.rng.standard_normal(len(t))
+            grain = sound*attack*np.exp(-t/lifetime)*level*self.rng.uniform(.002,.023)
+            for bounce in range(3):
+                delta = self.rng.uniform(.026,.063)*bounce
+                if reverse:
+                    self.lay(onset-delta-len(t)/RATE,grain[::-1],pan)
+                else:
+                    self.lay(onset+delta,grain,pan)
+                grain *= .39
+        x = clock(length)
+        self.lay(at,.014*level*self.noise(x,1200,4960)*np.sin(np.pi*x/length)**2,
+                 np.linspace(.72,-.29,len(x)) if reverse else np.linspace(-.3,.74,len(x)))
+
     def write(self, path):
         # Short stereo early reflections plus low room air, faded at both edges.
         dry = self.mix.copy()
@@ -117,7 +143,64 @@ class Room:
               'dBFS, rms',round(10*np.log10(np.mean(audio**2)),2),'dBFS')
 
 
+def passing(beats):
+    room = Room(beats['duration'],91227)
+    step, capture = beats['contacts']
+    room.air(.93,2.43,.107,.71,True)
+    room.dust(.04,2.66,.83,True)
+    room.impact(.44,.078)
+    room.wood(2.78,.61,.22,.318)
+    for at,pan in zip(beats['paper'],(.72,-.67,.76,-.81)):
+        room.felt(at+.081,.47,pan,.031)
+        room.air(at,.703,.115,pan)
+        room.impact(at,.091)
+    room.air(4.65,1.293,.061,-.46,True)
+    room.wood(4.84,1.28,-.22,.48)
+    room.felt(7.91,.66,.32,.024)
+    room.wood(8.42,.41,.15,.31)
+    room.felt(step,.761,-.13,.025)
+    room.key(9.32,.1,.126)
+    room.wood(step,.52,.134,.91)
+    room.key(step+.19,.22,.125)
+    # A clock tick under the question. Leave space for the decision.
+    for i in range(3):
+        room.key(12.1+i,-.16+i*.16,.15)
+    room.air(15.48,.83,.05,.46,True)
+    room.dust(15.57,1.19,.59,True)
+    for i in range(3):
+        room.key(15.68+i*.2,.07+i*.11,.081)
+    room.felt(18.82,.73,-.31,.019)
+    room.felt(20.19,.54,-.29,.021)
+    room.dust(20.12,2.52,1.26)
+    room.air(21.5,1.83,.082,.41,True)
+    room.wood(capture,.94,.15,1.1)
+    room.impact(capture,.145)
+    room.air(23.66,.584,.041,-.46)
+    room.key(23.93,.28,.17)
+    room.key(24.34,-.12,.17)
+    room.air(26.86,.77,.052,.37,True)
+    room.felt(28.84,1.63,.72,.019)
+    room.air(28.27,1.32,.083,.74,True)
+    room.air(30.01,1.52,.104,.91)
+    room.impact(30.59,.138)
+    room.wood(30.59,1.32,.57,.68)
+    room.air(32.66,.72,.038,-.51)
+    for i,at in enumerate((32.96,33.04,34.29,34.38,35.61)):
+        room.key(at,.29+i%2*.28,.157)
+    room.air(36.81,1.26,.099,.54,True)
+    room.wood(37.14,1.36,.33,.968)
+    room.impact(37.14,.198)
+    room.felt(38.22,.81,.39,.023)
+    room.air(42.42,2.8,.076,-.65,True)
+    room.wood(42.06,1.34,.23,.67)
+    room.key(42.21,.07,.107)
+    room.dust(42.49,2.84,.41)
+    room.write(DEST/'passing.wav')
+
+
 def score(slug, beats):
+    if slug=='passing':
+        return passing(beats)
     short = slug=='fourth'
     room = Room(beats['duration'],322 if short else 373)
     room.air(1.2,2.31,.115,.76,True)
@@ -185,5 +268,10 @@ def score(slug, beats):
 
 if __name__ == '__main__':
     DEST.mkdir(parents=True,exist_ok=True)
-    for name, data in json.loads((HERE/'beats.json').read_text()).items():
-        score(name,data)
+    edits = json.loads((HERE/'beats.json').read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--film',choices=[*edits,'all'],default='all')
+    args = parser.parse_args()
+    for name, data in edits.items():
+        if args.film in ('all',name):
+            score(name,data)

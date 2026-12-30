@@ -4,7 +4,7 @@ A standalone Next.js static website for discovering and downloading the Rookaxis
 
 The [master engineering specification](docs/engineering/README.md) records audits, implemented database/ERD, Rust/realtime, product/API contracts and all 40 AI documents. Its first implementation adds research-registry DDL, strict offline tools, lexical retrieval and a bilingual benchmark/report. [Validation](docs/engineering/foundation-validation.md) separates local evidence from remaining model comparison, human review and serving activation.
 
-GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [film notes](docs/film-production-brief.md) document two new productions, their interactive lessons and the remaining device checks.
+GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [film notes](docs/film-production-brief.md) document three new productions, their interactive lessons and the remaining device checks.
 
 ## Run locally
 
@@ -48,7 +48,7 @@ A separate Qwen2.5-0.5B LoRA experiment adapts an existing base model using orig
 
 ## Study on GitHub Pages
 
-Open [ChessMind](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach) or choose **Ask ChessMind** at a move in Analysis. Explore [the queen sacrifice](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=3&board=studio), [underpromotion](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=4&board=studio) or [the smothered mate](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=5&board=studio) from the film collection.
+Open [ChessMind](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach) or choose **Ask ChessMind** at a move in Analysis. Explore [the queen sacrifice](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=3&board=studio), [underpromotion](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=4&board=studio), [the smothered mate](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=5&board=studio) or [an en passant discovery](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=6&board=studio) from the film collection.
 
 - Choose **Explain position** or **Make a plan** to compare up to three legal continuations with English or Bengali notes. Scores use White’s point of view.
 - Select a line, then use the move strip, board controls or arrow keys. **Back to position** or Escape discards the preview. **Keep moves** applies just the steps you have reached. The study report can be downloaded as JSON.
@@ -81,7 +81,7 @@ Opt-in game contributions are normalized into legal main lines without names, he
 
 - English and Bengali homepage with a cinematic chess atelier: a single Three.js canvas switches between Knight, King and Rook, with reflected studio lights, a quiet chess grid, contact shadows, keyboard rotation and touch dragging. Hero copy and the download action are visible immediately.
 - The hero renders only when visible, the tab is active and the film is closed; it settles after interaction. DPR is capped at 1.5 on desktop and 1.25 on small screens. Touch devices and Data Saver users see a matching poster until they tap or deliberately drag. Reduced motion removes the light sweep and pointer parallax; missing WebGL keeps posters and piece selection usable.
-- Three original films (2 min 14 s total) with independent wide and portrait cuts, WebVTT captions in English and Bengali and a playable handoff. The hero opens a cinema dialog. The film section plays inline. No MP4 loads until the viewer starts a film or selects a chapter. Each screening starts muted and pauses when hidden. Sound, captions and playback position follow the viewer into cinema view. The player includes retry and a direct file link on failure.
+- Four original films (3 minutes total) with independent wide and portrait cuts, WebVTT captions in English and Bengali and a playable handoff. The hero opens a cinema dialog. The film section plays inline. No MP4 loads until the viewer starts a film or selects a chapter. Each screening starts muted and pauses when hidden. Sound, captions and playback position follow the viewer into cinema view. The player includes retry and a direct file link on failure.
 - A longer editorial narrative: a perspective scene, a four-chapter sticky study of Légal’s mate, an interactive extension-to-playground workflow, and the learning principles behind the browser desk. Every illustrated position follows legal moves. Chapter buttons and scrolling update the study board; all three workflow steps change the layered browser illustration. Examples are clearly labelled as authored illustrations.
 - Scroll-triggered entrances, hero depth, perspective-grid parallax, board transitions, layered workspace motion and a reading-progress line. Content stays visible without animation. Reduced motion removes the entrances and parallax, and scroll updates use passive listeners with one scheduled animation frame.
 - A four-tab feature desk for game review, engine profiles, openings and the bilingual coach. Arrow keys, Home and End move between tabs; the opening preview has all 26 opening families and working move controls. The engine profiles are illustrative; Stockfish runs in the separate playground.
@@ -110,6 +110,7 @@ Open `/play/?board=studio` for the cinematic board. Use board settings to switch
 | The price of a queen · 84 s | `/?film=queen#film` | `/play/?mode=training&n=3&board=studio` |
 | The fourth choice · 28 s | `/?film=fourth#film` | `/play/?mode=training&n=4&board=studio` |
 | A queen for a square · 22 s | `/?film=square#film` | `/play/?mode=training&n=5&board=studio` |
+| The vanishing pawn · 46 s | `/?film=passing#film` | `/play/?mode=training&n=6&board=studio` |
 
 Each study has hints, replies, replay and a link back to its film. Finish a study to examine the line in review. The separate “My mistakes” queue at `/play/?mode=training&n=2` takes legal alternatives saved from completed game reviews and stores progress on the device.
 
@@ -137,7 +138,7 @@ Reports stay in this browser. The library keeps up to 100 games and prioritises 
 
 ### Make a game film
 
-Open **Watch game film** from the end of a standard game, **Analysis**, or a game in your **Library**. Import a PGN in Analysis to use your own moves. Try the supplied studies at `/play/?mode=analysis&replay=queen`, `replay=square` or `replay=fourth`. These links contain a lesson ID only. Your own game, its report and video stay on the device.
+Open **Watch game film** from the end of a standard game, **Analysis**, or a game in your **Library**. Import a PGN in Analysis to use your own moves. Try the supplied studies at `/play/?mode=analysis&replay=queen`, `replay=square`, `replay=fourth` or `replay=passing`. These links contain a lesson ID only. Your own game, its report and video stay on the device.
 
 Use **K** for play or pause, the left and right arrow keys to step through moves, and Home or End for the titles and result. The timeline also accepts touch. **Study this position** opens the original game at the last completed move. Only completed reviews add Stockfish move labels. A clip that stops before the last move omits the outcome.
 
@@ -195,7 +196,7 @@ The films use original scene code under `scripts/art/`, the website’s own mesh
 
 ## Recreate the hero and film media
 
-The checked-in media works without Python. See the [cinema source guide](scripts/art/cinema/SPEC.md) for the 84-second and 28-second films, and the [verification notes](scripts/art/cinema/REVIEW.md) for their delivery checks.
+The checked-in media works without Python. See the [cinema source guide](scripts/art/cinema/SPEC.md) for the 84-second, 28-second and 46-second films, and the [verification notes](scripts/art/cinema/REVIEW.md) for their delivery checks.
 
 To regenerate the original 22-second film and the hero posters, install Python with NumPy, Pillow, Playwright and `imageio-ffmpeg` (or provide an `FFMPEG` executable), plus a local Chrome installation. Run from `website/`:
 

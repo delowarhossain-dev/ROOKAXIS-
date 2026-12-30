@@ -306,7 +306,7 @@ export default function FilmPanel() {
     <div className="wrap">
       <div className="film-heading-row label">
         <span className="film-index"><span>01 /</span>{t("Film studies", "ভিডিওর পাঠ")}</span>
-        <span>{t("Three films", "তিনটি ভিডিও")} · {filmClock(total)}</span>
+        <span>{t(filmOrder.length + " films", filmOrder.length.toLocaleString("bn-BD") + "টি ভিডিও")} · {filmClock(total)}</span>
       </div>
       <div className="film-intro">
         <h2 id="film-heading">{t("Watch.", "দেখুন।")} <em className="em">{t("Then play.", "এবার খেলুন।")}</em></h2>

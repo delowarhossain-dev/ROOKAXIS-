@@ -1,4 +1,4 @@
-"""Deterministic local proof, master and web renderer for the two compositions."""
+"""Deterministic local proof, master and web renderer for the film studies."""
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 import argparse, json, os, io, time, base64, subprocess, hashlib, shutil, mimetypes
@@ -14,7 +14,8 @@ FPS = 30
 FFMPEG = os.environ.get('FFMPEG') or shutil.which('ffmpeg')
 FFPROBE = os.environ.get('FFPROBE') or shutil.which('ffprobe')
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--film', choices=['queen','fourth','both'],default='both')
+parser.add_argument('--film', choices=[*BEATS,'both','all'],default='all',
+                    help='Select a title, all titles or the original pair (both).')
 parser.add_argument('--layout', choices=['landscape','portrait','both'],default='both')
 parser.add_argument('--mode',choices=['prepare','proof','poster','animatic','render','encode','verify'],default='proof')
 parser.add_argument('--times',type=str)
@@ -41,7 +42,11 @@ def browser_frames(directory,w,h,callback):
             page=browser.new_page(viewport={'width':w,'height':h})
             errors=[]
             page.on('pageerror',lambda e: (print('Page error',e),errors.append(str(e))))
-            page.on('console',lambda msg:print(msg.text[:800]) if msg.type=='error' else None)
+            def console(message):
+                if message.type=='error':
+                    print(message.text[:1200])
+                    errors.append(message.text[:1200])
+            page.on('console',console)
             page.route('**/*',handle)
             page.goto('http://cinema.test/')
             page.wait_for_function('window.__filmReady===true',timeout=60000)
@@ -49,6 +54,7 @@ def browser_frames(directory,w,h,callback):
                 if errors:raise RuntimeError('; '.join(errors))
                 return base64.b64decode(page.evaluate('t=>window.still(t)',t))
             callback(still)
+            if errors:raise RuntimeError('; '.join(errors))
         finally:
             browser.close()
 
@@ -85,7 +91,7 @@ def film(slug,phone):
     w,h=(960,1200) if phone else (1920,1080)
     suffix='-portrait' if phone else ''
     name=slug+suffix
-    path=OUT/(('fourth' if short else 'master')+suffix)
+    path=OUT/(('master' if slug=='queen' else slug)+suffix)
     cuts=BEATS[slug]['cuts']
     seconds=BEATS[slug]['duration']
     output=MEDIA/(name+'.mp4')
@@ -93,15 +99,15 @@ def film(slug,phone):
         return probe(output,seconds,w,h)
     if not args.no_prepare:
         cmd=['node','--import','tsx',SRC/'prepare.mjs']
-        if short:cmd+=['--fourth']
+        if slug!='queen':cmd+=['--'+slug]
         if phone:cmd+=['--portrait']
         run(cmd)
     # Rebuild after an edit instead of silently reusing a stale shot.
     digest = hashlib.sha256()
-    for item in sorted([*SRC.glob('*.js'), *SRC.glob('*.mjs'), SRC/'composition.html',
-                        SRC/'beats.json', path/'score.js',
-                        ROOT/'lib/studio-set.ts', ROOT/'lib/sculpture.ts',
-                        *MEDIA.glob('*.glb'), *((OUT/'captures').glob('*.png') if not short else [])]):
+    info=json.loads((path/'score.js').read_text(encoding='utf8').removeprefix('export default ').strip().rstrip(';'))
+    assert info['slug']==slug and info['schedule']==BEATS[slug]
+    for item in sorted([*path.glob('*.js'), *path.glob('*.woff2'), path/'index.html',
+                        *path.glob('studio/*'), *path.glob('three/**/*.js'), *path.glob('captures/*.png')]):
         digest.update(item.read_bytes())
     digest.update(Path(__file__).read_text().split('    def stream(still):')[-1].encode())
     chunks=OUT/'takes'/name/digest.hexdigest()[:12]
@@ -111,6 +117,7 @@ def film(slug,phone):
     started=time.monotonic()
     def proof(still):
         times=[2.46,4.98,6.77,9.5,12.41,15.26,17.05,19.7,22.73,24.11,26.71,31.3,34.39,38.98,41.0,42.81,44.92,46.7,48.88,51.71,54.33,57.15,60.56,63.4,67.2,71.2,74.55,77.23,81.63] if not short else [1.87,4.92,6.73,8.42,11.66,14.87,17.55,19.02,20.83,23.47,26.28]
+        times=BEATS[slug].get('proof',times)
         if args.times:times=[float(x) for x in args.times.split(',')]
         frames=[]
         dest=OUT/'frames'/name
@@ -122,7 +129,7 @@ def film(slug,phone):
         contact(frames,OUT/(name+'-proof.jpg'),phone)
         print(name,len(frames),'proofs',round(time.monotonic()-started,1),'s')
     def poster(still):
-        at=float(args.times) if args.times else (2.29 if short else 2.46)
+        at=float(args.times) if args.times else BEATS[slug].get('poster',2.29 if short else 2.46)
         photo=Image.open(io.BytesIO(still(at)))
         photo.save(MEDIA/(name+'.webp'),quality=91,method=6)
     def encode():
@@ -131,7 +138,7 @@ def film(slug,phone):
         playlist=chunks/'reel.txt'
         playlist.write_text(''.join("file '"+part.name+"'\n" for part in parts))
         dest=OUT/(name+'.mp4')
-        run([FFMPEG,'-nostdin','-y','-v','error','-f','concat','-safe','0','-i',playlist,'-i',OUT/(slug+'.wav'),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart','-metadata','title=Rookaxis · '+('The fourth choice' if short else 'The price of a queen'),'-t',seconds,dest])
+        run([FFMPEG,'-nostdin','-y','-v','error','-f','concat','-safe','0','-i',playlist,'-i',OUT/(slug+'.wav'),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart','-metadata','title=Rookaxis · '+info['title'],'-t',seconds,dest])
         probe(dest,seconds,w,h)
         shutil.copyfile(dest,output)
     def stream(still):
@@ -179,6 +186,6 @@ def film(slug,phone):
     browser_frames(path,w,h,proof if args.mode=='proof' else poster if args.mode=='poster' else stream)
     if args.mode=='render' and not args.only_cuts:encode()
 
-for film_id in (['fourth','queen'] if args.film=='both' else [args.film]):
+for film_id in (list(BEATS) if args.film=='all' else ['fourth','queen'] if args.film=='both' else [args.film]):
     for layout in (['landscape','portrait'] if args.layout=='both' else [args.layout]):
         film(film_id,layout=='portrait')

@@ -54,7 +54,7 @@ export default function FilmPractice({ index }: { index: number }) {
     draw ? draw + t(" is stalemate. Try a piece that gives check.", " দিলে স্টেলমেট। চেক দিতে পারে এমন ঘুঁটি বাছুন।") :
     help ? t(...lesson.clues[step]) : missed ? t("Try another move. ", "অন্য চাল দিন। ") + t(...lesson.clues[step]) : t(...lesson.prompts[step]);
   const panel = <div className="training lesson-panel">
-    <div className="recall-kicker"><Clapperboard size={17}/><span className="label">{t("Film studies", "ভিডিওর পাঠ")}</span><span className="mono">0{index + 1} / 03</span></div>
+    <div className="recall-kicker"><Clapperboard size={17}/><span className="label">{t("Film studies", "ভিডিওর পাঠ")}</span><span className="mono">{String(index + 1).padStart(2,"0")} / {String(filmLessons.length).padStart(2,"0")}</span></div>
     <div className="training-title">
       <h2>{done ? t("Checkmate", "কিস্তিমাত") : t(...lesson.title)}<i>.</i></h2>
       <p className={missed ? "mistake" : ""} role="status">{prompt}</p>

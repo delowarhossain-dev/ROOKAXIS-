@@ -36,6 +36,26 @@ test("the fourth choice has one unique mate and three stalemating promotions", (
   }
 });
 
+test("the vanishing pawn preserves the one-turn capture right and the only mate", () => {
+  const lesson = filmLessons.find(({slug}) => slug === "passing")!;
+  const handoff = lessonStart(lesson);
+  assert.equal(handoff, "8/6K1/8/R2pP2k/6pp/8/8/8 w - d6 0 25");
+  const board = new Chess(handoff);
+  assert.deepEqual(board.moves().filter(san => san.endsWith("#")), ["exd6#"]);
+  assert.equal(board.move(lesson.san[0], { strict: true }).isEnPassant(), true);
+  assert.equal(board.get("d5"), undefined);
+  assert.equal(board.get("e5"), undefined);
+  assert.deepEqual(board.get("d6"), {type:"p",color:"w"});
+  assert.deepEqual(board.attackers("h5","w"), ["a5"]);
+  assert.equal(board.isCheckmate(), true);
+  board.undo();
+  assert.equal(board.fen(), handoff);
+  assert.ok(!new Chess(handoff.replace(" d6 ", " - ")).moves().some(san => san.startsWith("exd6")));
+  board.move("Ra4"); board.move("g3");
+  assert.equal(board.fen().split(" ")[3], "-");
+  assert.ok(!board.moves().some(san => san.startsWith("exd6")));
+});
+
 test("each film and chapter leads back to the corresponding study", () => {
   const edit = JSON.parse(readFileSync("scripts/art/cinema/beats.json", "utf8"));
   assert.deepEqual(filmOrder, filmLessons.map(lesson => lesson.slug));

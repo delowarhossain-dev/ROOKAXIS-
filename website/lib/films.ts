@@ -1,5 +1,5 @@
 // Lightweight programme for the home page. Keep the chess engine in the playground.
-export const filmOrder = ["queen", "fourth", "square"] as const;
+export const filmOrder = ["queen", "fourth", "square", "passing"] as const;
 export type FilmId = typeof filmOrder[number];
 type Copy = [string, string];
 export type Chapter = { at: number; label: Copy; action?: { route: string; label: Copy } };
@@ -50,6 +50,20 @@ export const films: Record<FilmId, Film> = {
       { at: 0, label: ["The position", "অবস্থান"] },
       { at: 3, label: ["The sacrifice", "আত্মত্যাগ"] },
       { at: 14, label: ["The perspective", "নতুন দৃষ্টিভঙ্গি"] }
+    ]
+  },
+  passing: {
+    title: ["The vanishing pawn", "অদৃশ্য বোড়ে"],
+    summary: ["Black just played d7–d5. Two pawns block your rook. Can you clear both squares in one move?", "কালো এইমাত্র d7 থেকে d5 খেলেছে। দুই বোড়ে আপনার নৌকার পথ আটকে রেখেছে। এক চালেই কি দুটো ঘর খালি করতে পারবেন?"],
+    seconds: 46, lesson: 6,
+    chapters: [
+      { at: 0, label: ["The fifth rank", "পঞ্চম সারি"] },
+      { at: 7.8, label: ["Two squares", "দুই ঘর"] },
+      { at: 11.4, label: ["Your move", "আপনার চাল"] },
+      { at: 15.4, label: ["In passing", "পেরিয়ে যাওয়ার পথে"] },
+      { at: 26.8, label: ["The rook", "নৌকা"] },
+      { at: 32.6, label: ["No escape", "পথ বন্ধ"], action: { route: "coach&n=6&board=studio", label: ["Ask ChessMind", "চেসমাইন্ডকে জিজ্ঞেস করুন"] } },
+      { at: 41.2, label: ["Play the study", "নিজে খেলুন"] }
     ]
   }
 };
