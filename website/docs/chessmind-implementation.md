@@ -6,7 +6,17 @@ ChessMind is the first working intelligence subsystem inside the Rookaxis websit
 
 The supplied platform and AI blueprints describe the target product architecture. This implementation establishes a usable study service and an original trainable neural model. It does not implement every service or model in those blueprints.
 
-## What runs today
+## Browser study on Pages
+
+The Playground offers a distinct browser study mode for its GitHub Pages deployment. `usesDeviceStudy` in `lib/chessmind.ts` checks the hostname and the absence of an explicit `NEXT_PUBLIC_CHESSMIND_URL`. It never tests a server failure to make that choice. All other deployments use the configured or same-origin service and preserve the server’s assistance controls.
+
+The browser edition reuses the local Stockfish 19 worker. It searches up to three lines at depth 16 or 950 ms, whichever limit the engine reaches first. The report records completed depth, legal move count and elapsed time. Starting a new study or changing position or language discards stale results. Terminal boards skip the search. The app can check threefold repetition from the supplied moves, while a lone FEN lacks earlier repetitions. No study request, identity cookie, model file, manual contribution or consent API is involved on Pages.
+
+The browser and companion validate every UCI move by replay and reconstruct SAN before showing a preview. Users can move through one variation without overwriting their position, accept a prefix, or return to the original board. Verified mating lines show actual checking pieces and escape squares, including discovered checks. The lesson describes this continuation without asserting that an arbitrary principal variation is forced. A single legal reply can be identified directly from the board.
+
+Open `/play/?mode=coach&n=3&board=studio` for the queen sacrifice, `n=4` for the underpromotion and `n=5` for smothered mate. An in-session link from Analysis carries the selected move history in memory. It never includes an imported game in the URL.
+
+## What runs on the companion
 
 - A playable study board with Studio 3D and Classic rendering, legal moves, undo, reset, and FEN/PGN import.
 - Server-side Stockfish analysis with verified legal principal variations and bounded engine execution.
@@ -20,7 +30,7 @@ The wider Playground already contains computer and local play, guest online room
 
 ## Runtime boundaries
 
-`components/play/ChessMind.tsx` calls `scripts/chessmind/service.mjs`. The gateway validates the study task, guest identity, position, and live-room eligibility, then queues a bounded analysis job. Jobs and their results are held in memory and expire after 15 minutes. Restarting the process clears them.
+When connected to the Node companion, `components/play/ChessMind.tsx` calls `scripts/chessmind/service.mjs`. The gateway validates the study task, guest identity, position, and live-room eligibility, then queues a bounded analysis job. Jobs and their results are held in memory and expire after 15 minutes. Restarting the process clears them.
 
 `engine.mjs` runs Stockfish as an isolated subprocess and validates the returned continuation against legal moves. `position.mjs` handles study input and strips contributed PGNs to a legal main line. `knowledge.mjs` produces the bilingual explanation from verified chess facts. `policy.mjs` loads an approved local neural artifact and ranks the available legal moves.
 

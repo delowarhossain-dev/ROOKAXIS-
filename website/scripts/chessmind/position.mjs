@@ -22,8 +22,23 @@ export function terminalPosition(board) {
   return null;
 }
 
+// Shared with browser study. SAN always comes from a legal replay, never an engine label.
+export function legalPv(fen, moves) {
+  const pv = [];
+  try {
+    const board = new Chess(fen);
+    for (const uci of moves) {
+      if (typeof uci !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+      const move = board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      if (move.lan !== uci) return null;
+      pv.push({ uci, san: move.san });
+    }
+  } catch { return null; }
+  return pv;
+}
+
 export function normalizePgn(pgn) {
-  if(typeof pgn!=="string"||!pgn.trim()||Buffer.byteLength(pgn)>32768)throw Error("Provide one PGN game under 32 KiB.");
+  if(typeof pgn!=="string"||!pgn.trim()||new TextEncoder().encode(pgn).byteLength>32768)throw Error("Provide one PGN game under 32 KiB.");
   // A contribution contains one main line. Comments, player names and headers
   // are never retained, and cannot become prompts or training instructions.
   const board=new Chess();

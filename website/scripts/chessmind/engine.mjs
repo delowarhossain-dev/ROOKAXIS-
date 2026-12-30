@@ -2,22 +2,13 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { Chess } from "chess.js";
-import { studyPosition,terminalPosition } from "./position.mjs";
+import { studyPosition,terminalPosition,legalPv } from "./position.mjs";
 
 const choices=["../../public/engine/stockfish-19-lite-single.js","../../node_modules/stockfish/bin/stockfish-19-lite-single.js"];
 export const engineFile=()=>choices.map(relative=>fileURLToPath(new URL(relative,import.meta.url))).find(file=>fs.existsSync(file)&&fs.existsSync(file.replace(/\.js$/,".wasm")));
 export const engineInfo=()=>({name:"Stockfish 19",available:!!engineFile()});
 
-export function legalPv(fen,moves) {
-  const board=new Chess(fen),pv=[];
-  try{for(const uci of moves){
-    if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))return null;
-    const move=board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
-    pv.push({uci,san:move.san});
-  }}catch{return null;}
-  return pv;
-}
+export { legalPv };
 
 /** Bounded, isolated UCI invocation. No input is executed through a shell. */
 export function analyzePosition(fen,{time=750,depth=16,count=3,signal}={}) {

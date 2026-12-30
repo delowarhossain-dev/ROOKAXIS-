@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowUpRight, BookOpen, Bookmark, Check, ChevronDown, FileInput, FolderOpen, Gauge,
+  ArrowUpRight, BookOpen, Bookmark, BrainCircuit, Check, ChevronDown, FileInput, FolderOpen, Gauge,
   GitBranch, Pause, Play, RotateCcw, Square, StepForward, TrendingUp
 } from "lucide-react";
 import { Chess, DEFAULT_POSITION, importGame, notation, parseMove, replay, soundFor, verdict, type PlayMove, type Color, type Move } from "@/lib/chess";
@@ -92,7 +92,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
   const {t,cue}=usePreferences();
   const color=useColor();
   const describe=useResult();
-  const {style,notice}=useDesk();
+  const {style,notice,navigate}=useDesk();
   const [record,change]=useState<RecordGame>(initial?.game||blank);
   const [at,seek]=useState(initial?.at??0);
   const [branches,setBranches]=useState<Study[]>(initial?.branches||[]);
@@ -260,6 +260,9 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     </button>}
     {branches.length>0&&<button className="slim-link" onClick={()=>load(branches[0].game,branches[0].at,branches.slice(1))}><GitBranch size={15}/>{t("Back to previous line","আগের লাইনে ফিরুন")}</button>}
     <Moves history={history} at={at} jump={jump} annotate={i=>grades[i-1]?<QualityBadge grade={grades[i-1]} compact/>:null}/>
+    <button className="slim-link" disabled={running||auto} onClick={()=>navigate("coach",1)}>
+      <BrainCircuit size={16}/>{t("Ask ChessMind about this position","এই অবস্থান নিয়ে ChessMind-কে জিজ্ঞেস করুন")}
+    </button>
     <details className="fen-row">
       <summary>FEN<ChevronDown size={15}/></summary>
       <div><code>{fen}</code><CopyButton text={fen}/></div>

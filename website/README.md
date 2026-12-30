@@ -46,11 +46,20 @@ An original **751,121-parameter residual policy/mistake network** was trained on
 
 A separate Qwen2.5-0.5B LoRA experiment adapts an existing base model using original bilingual fact packets. It remains withheld from live answers pending generation evaluation and human review. Private artifacts stay in ignored `.data/chessmind-v2/`; static exports contain no weights or contributions. The live account study service uses verified Stockfish and curated English/Bengali lessons. See [current research notes](docs/chessmind-research.md) for implementation and limits.
 
+## Study on GitHub Pages
+
+Open [ChessMind](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach) or choose **Ask ChessMind** at a move in Analysis. Explore [the queen sacrifice](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=3&board=studio), [underpromotion](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=4&board=studio) or [the smothered mate](https://delowarhossain-dev.github.io/ROOKAXIS-/play/?mode=coach&n=5&board=studio) from the film collection.
+
+- Choose **Explain position** or **Make a plan** to compare up to three legal continuations with English or Bengali notes. Scores use White’s point of view.
+- Select a line, then use the move strip, board controls or arrow keys. **Back to position** or Escape discards the preview. **Keep moves** applies just the steps you have reached. The study report can be downloaded as JSON.
+- On a `.github.io` host with no configured study endpoint, Stockfish 19 runs in a browser worker. The browser downloads the engine when needed. Imported positions and reports stay on that device. There are no shared jobs, contributions or neural predictions in this edition.
+- On service-backed sites the original study API remains authoritative. Service failures, access refusals and URL parameters cannot enable browser coaching on those sites.
+
 ## Legacy companion ChessMind workflow
 
 This section describes the separate SQLite/Node preview and its original Tiny Policy. Its synthetic benchmark and guest identity are independent of the Docker account platform and residual CNN described above.
 
-Open `/play/?mode=coach` or choose **ChessMind** in the playground. The study room combines isolated server-side Stockfish analysis, original English/Bengali rule-grounded explanations, and an experimental original neural move ranker. There is no language model or external AI provider connected. The **Our model** tab shows the active model's real evaluation; **Your data** manages explicit, revocable training contributions. Study requests never become training examples automatically.
+On the Node companion, open `/play/?mode=coach` or choose **ChessMind** in the playground. This edition combines isolated server-side Stockfish analysis, original English/Bengali rule-grounded explanations, and an experimental original neural move ranker. There is no language model or external AI provider connected. The **Our model** tab shows the active model's real evaluation; **Your data** manages explicit, revocable training contributions. Study requests never become training examples automatically.
 
 Train the initial model once on the original synthetic teaching trajectories, then start the website:
 
@@ -62,7 +71,7 @@ npm run dev
 
 The CPU training command records weights, settings, dataset fingerprint, separate training/validation groups and evaluation in the private ignored `.data/chessmind/models/` directory. Keep this directory on the server; static exports never include weights or training contributions. A fresh checkout needs `ai:train` before a learned policy is available; Stockfish study analysis still works without it. Evaluation measures agreement with synthetic teaching moves, with no Elo or human-strength claim.
 
-For production preview, run `npm run build` and `npm start`; both rooms and ChessMind use the same origin. Plain static hosting cannot run ChessMind. The development launcher configures its companion service automatically. `NEXT_PUBLIC_CHESSMIND_URL` can override the study endpoint at build time, but a separate production origin needs a properly configured gateway, credentialed origin policy and session cookies. Prefer the included same-origin server.
+For production preview, run `npm run build` and `npm start`; both rooms and ChessMind use the same origin. A static host cannot run the study API. GitHub Pages has the device edition described above. The development launcher configures its companion service automatically. `NEXT_PUBLIC_CHESSMIND_URL` can override the study endpoint at build time, but a separate production origin needs a properly configured gateway, credentialed origin policy and session cookies. Prefer the included same-origin server.
 
 Opt-in game contributions are normalized into legal main lines without names, headers or comments. Operators can run `npm run ai:export` and then `npm run ai:train -- --input .data/chessmind/approved-games.json` to include currently approved sources. Use the same `CHESSMIND_DATABASE` as the serving process; its production default is `chessmind/service.sqlite` and development default is `chessmind/dev-service.sqlite`, both under `.data/`. Withdrawal redacts the source, excludes future exports, and disables any affected model at inference until retraining. Delete stale private export files after withdrawal. Guest identity expires after 30 days; these controls do not provide account synchronization.
 
@@ -146,7 +155,7 @@ Remove those environment variables before rebuilding for a root URL.
 
 ## Static hosting and online games
 
-Upload the **contents of `out/`** to a static host. Keep `.nojekyll` when using GitHub Pages. The homepage, downloads, computer games, local games, puzzles, drills, library and analysis work without an application server. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary`, `.vtt` as `text/vtt` and `.mp4` as `video/mp4`. Byte-range support allows film seeking.
+Upload the **contents of `out/`** to a static host. Keep `.nojekyll` when using GitHub Pages. The homepage, downloads, computer games, local games, puzzles, drills, library and analysis work without an application server. The default GitHub Pages build also offers on-device ChessMind study. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary`, `.vtt` as `text/vtt` and `.mp4` as `video/mp4`. Byte-range support allows film seeking.
 
 Live rooms require a running Node.js WebSocket service. `npm start` provides the website and the endpoint at `[basePath]/rooms`. A reverse proxy must forward WebSocket upgrades; use HTTPS/WSS for a public site. For a separate static frontend, build with `NEXT_PUBLIC_ROOMS_URL=wss://your-backend.example/rooms` (including its base path if used) and set `ROOM_ORIGINS` on the backend to the frontend origin. Without a configured backend, static hosting displays an offline state for online rooms.
 

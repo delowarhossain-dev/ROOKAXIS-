@@ -1,36 +1,169 @@
-import { Chess } from "chess.js";
-import { studyPosition } from "./position.mjs";
-import { legalPv } from "./engine.mjs";
+import { Chess, SQUARES } from "chess.js";
+import { studyPosition, legalPv } from "./position.mjs";
 
-export const knowledgeInfo={count:6,version:"rookaxis-lessons-1"};
+export const knowledgeInfo={count:7,version:"rookaxis-lessons-3"};
 const lessons=[
+  {id:"mate",title:"The mating net"},
   {id:"checks",title:"Checks and legal replies",en:"When your king is in check, every legal move must remove that check. Examine king moves, captures and blocks where available.",bn:"রাজা কিস্তিতে থাকলে প্রতিটি বৈধ চালে কিস্তি সরাতে হবে। রাজার চাল, আক্রমণকারী ঘুঁটি খাওয়া এবং সম্ভব হলে বাধা দেওয়ার উপায় দেখুন।"},
   {id:"candidates",title:"Compare candidate moves",en:"Compare the candidate with the opponent’s best reply. A forcing check or capture deserves attention, but its safety still needs calculation.",bn:"প্রতিটি সম্ভাব্য চালের পরে প্রতিপক্ষের সেরা জবাব দেখুন। কিস্তি ও ঘুঁটি খাওয়ার চাল আগে দেখলেও তার নিরাপত্তা হিসাব করুন।"},
   {id:"development",title:"Development and king safety",en:"In an early position, develop minor pieces, contest central squares and consider king safety. These are questions to investigate, not a substitute for calculation.",bn:"খেলার শুরুতে ঘোড়া ও হাতি বের করা, কেন্দ্রের ঘর নিয়ন্ত্রণ এবং রাজার নিরাপত্তা দেখুন। এগুলো ভাবনার বিষয়; নির্দিষ্ট চালের হিসাবের বিকল্প নয়।"},
   {id:"material",title:"Material is only one factor",en:"Material counts describe the board, not the result. Activity, king safety and concrete tactics can outweigh a material advantage.",bn:"ঘুঁটির হিসাব বোর্ডের একটি দিক বোঝায়, ফলাফল নয়। সক্রিয়তা, রাজার নিরাপত্তা ও ট্যাকটিক্স ঘুঁটির ব্যবধানের চেয়েও জরুরি হতে পারে।"},
   {id:"endgame",title:"Endgame study",en:"With fewer pieces, examine king activity, pawn promotion races and possible draws. A finite engine search is not a tablebase proof.",bn:"ঘুঁটি কম থাকলে রাজার সক্রিয়তা, প্যাদার প্রমোশনের দৌড় ও ড্রয়ের সম্ভাবনা দেখুন। সীমিত ইঞ্জিন বিশ্লেষণ টেবিলবেসের প্রমাণ নয়।"},
-  {id:"evaluation",title:"Reading an engine line",en:"Scores are from White’s perspective. Search depth and time are limited; the first variation is a candidate for study, and deeper searches can change it. A FEN does not contain earlier repetition history.",bn:"স্কোর সাদার দিক থেকে দেখানো হয়। বিশ্লেষণের সময় ও গভীরতা সীমিত; প্রথম লাইনটি অনুশীলনের জন্য, গভীর বিশ্লেষণে তা বদলাতে পারে। FEN থেকে আগের চালের পুনরাবৃত্তি জানা যায় না।"}
+  {id:"evaluation",title:"Reading an engine line",en:"Scores are from White’s perspective. A deeper search can change the order of the lines. A single FEN cannot show earlier repetitions.",bn:"স্কোর সাদার দিক থেকে দেখানো হয়। আরও গভীরে খুঁজলে লাইনের ক্রম বদলাতে পারে। একটিমাত্র FEN থেকে আগের পুনরাবৃত্তি জানা যায় না।"}
 ];
+
+const sourceNames = {
+  mate: "মাতের জাল", checks: "কিস্তি ও বৈধ জবাব", candidates: "সম্ভাব্য চালের তুলনা",
+  development: "ঘুঁটির বিকাশ ও রাজার নিরাপত্তা", material: "ঘুঁটির হিসাব",
+  endgame: "শেষের খেলা", evaluation: "ইঞ্জিনের লাইন পড়া"
+};
+
+const pieceName = (type, t) => ({
+    k:t("king","রাজা"), q:t("queen","মন্ত্রী"), r:t("rook","নৌকা"),
+    b:t("bishop","হাতি"), n:t("knight","ঘোড়া"), p:t("pawn","বোড়ে")
+})[type];
+
+// Read the final board, including discovered or double checks. A legal PV alone
+// demonstrates this finish, not that the defender must choose the same line.
+function matingNet(board, t) {
+  if (!board.isCheckmate()) return "";
+  const side = board.turn();
+  const king = board.findPiece({type:"k", color:side})[0];
+  const threats = board.attackers(king,side === "w" ? "b" : "w").map(square => {
+    const piece = pieceName(board.get(square).type,t);
+    return t("the "+piece+" on "+square, square+"-এর "+piece);
+  });
+  const neighbours = SQUARES.filter(square => square !== king &&
+    Math.abs(square.charCodeAt(0)-king.charCodeAt(0))<=1 && Math.abs(square[1]-king[1])<=1);
+  const blocked = neighbours.filter(square => board.get(square)?.color===side);
+  const covered = neighbours.filter(square => !blocked.includes(square));
+  const facts = [
+    t("In this line, "+threats.join(" and ")+" "+(threats.length===1?"checks":"check")+" the king on "+king+".",
+      "এই লাইনে "+threats.join(" ও ")+" "+king+"-এ রাজাকে কিস্তি দেয়।")
+  ];
+  if (blocked.length) facts.push(t("The king’s own pieces block "+blocked.join(", ")+".",
+    "নিজের ঘুঁটিই "+blocked.join(", ")+" আটকে রেখেছে।"));
+  if (covered.length) facts.push(t("The king would still be in check on "+covered.join(", ")+".",
+    covered.join(", ")+" ঘরে গেলেও রাজা কিস্তিতে থাকবে।"));
+  return facts.join(" ");
+}
+
+// Explain only facts we can reconstruct on the board. Never infer intent from a centipawn score.
+export function describeStep(fen, uci, locale = "en") {
+  const board = new Chess(fen);
+  const step = legalPv(fen, [uci])?.[0];
+  if (!step) return "";
+  const t = (en, bn) => locale === "bn" ? bn : en;
+  const piece = type => pieceName(type,t);
+  const wasChecked = board.isCheck();
+  const move = board.move(step.san, {strict:true});
+  const { san, from, to, promotion, captured } = move;
+  const enemyKing = board.findPiece({type:"k", color:board.turn()})[0];
+  const mates = board.isCheckmate();
+  if (promotion) {
+    const draws = new Chess(fen).moves({square:from,verbose:true}).filter(other =>
+      other.to === to && other.lan !== uci && new Chess(other.after).isStalemate());
+    if (mates && draws.length) {
+      const alternatives = draws.map(other => other.san).join(", ");
+      return t(san+" gives mate on "+enemyKing+". "+alternatives+" leave the king without a move or a check. Each is stalemate.",
+        san+" দিলে "+enemyKing+"-এ কিস্তিমাত। "+alternatives+" দিলে রাজার কোনো চাল থাকে না, কিস্তিও হয় না। সবগুলোতেই স্টেলমেট।");
+    }
+  }
+  if (mates) return t(san+" is checkmate. There is no legal way to remove the check on "+enemyKing+".",
+    san+" কিস্তিমাত। "+enemyKing+"-এর কিস্তি সরানোর কোনো বৈধ উপায় নেই।");
+  if (board.isStalemate()) return t(san+" is stalemate. The opponent has no move and is not in check.",
+    san+" স্টেলমেট। প্রতিপক্ষের কোনো চাল নেই, রাজাও কিস্তিতে নেই।");
+  if (board.isInsufficientMaterial()) return t(san+" leaves insufficient mating material.", san+" দেওয়ার পর মাত করার মতো ঘুঁটি নেই।");
+  if (board.isDrawByFiftyMoves()) return t(san+" reaches the fifty-move draw condition.", san+" দিলে পঞ্চাশ চালের ড্রয়ের শর্ত পূরণ হয়।");
+  const replies = board.moves();
+  if (replies.length === 1) return t(san+" forces "+replies[0]+". It is the only legal reply.",
+    san+" দেওয়ার পর একটিই বৈধ জবাব আছে, "+replies[0]+"।");
+  if (board.isCheck()) return t(san+" checks the king on "+enemyKing+". There are "+replies.length+" legal replies.",
+    san+" দিয়ে "+enemyKing+"-এ কিস্তি। "+replies.length+"টি বৈধ জবাব আছে।");
+  if (move.isEnPassant()) return t(san+" takes the pawn on "+to[0]+from[1]+" en passant.",
+    san+" এন পাসাঁ চালে "+to[0]+from[1]+"-এর বোড়ে খাওয়া যায়।");
+  if (move.isKingsideCastle() || move.isQueensideCastle()) {
+    const rook = (move.isKingsideCastle() ? "f" : "d") + to[1];
+    return t(san+" moves the king to "+to+" and the rook to "+rook+".",san+" চালে রাজা "+to+" আর নৌকা "+rook+"-এ যায়।");
+  }
+  if (promotion) return t(san+" promotes the pawn to a "+piece(promotion)+" on "+to+".",san+" চালে "+to+"-এ বোড়ে থেকে "+piece(promotion)+" হয়েছে।");
+  if (captured) return t(san+" takes the "+piece(captured)+" on "+to+". Look for a recapture.",
+    san+" দিয়ে "+to+"-এর "+piece(captured)+" খাওয়া হয়েছে। পাল্টা খাওয়ার পথ দেখুন।");
+  if (wasChecked) return t(san+" gets the king out of check.",san+" রাজার কিস্তি সরিয়ে দেয়।");
+  const attacks = board.board().flat().filter(target => target && target.color === board.turn() &&
+    target.type !== "p" && board.attackers(target.square, move.color).includes(to)).map(target => target.square);
+  if (attacks.length) return t("After "+san+", the "+piece(move.piece)+" on "+to+" attacks "+attacks.join(", ")+".",
+    san+" দেওয়ার পর "+to+"-এর "+piece(move.piece)+" আক্রমণ করছে "+attacks.join(", ")+"।");
+  return t(san+" moves the "+piece(move.piece)+" from "+from+" to "+to+". Find the strongest reply.",
+    san+" চালে "+piece(move.piece)+" "+from+" থেকে "+to+"-এ গেল। সবচেয়ে শক্ত জবাব খুঁজুন।");
+}
+
 export function buildCoaching({fen,locale="en",intent="explain",lines=[],terminal=null}){
-  const board=studyPosition(fen),bn=locale==="bn",t=(en,bnText)=>bn?bnText:en;
-  const turn=board.turn()==="w"?t("White","সাদা"):t("Black","কালো");
-  const facts=board.board().flat().filter(Boolean),nonKings=facts.filter(piece=>piece.type!=="k");
-  const material=color=>facts.filter(piece=>piece.color===color).reduce((sum,piece)=>sum+({p:1,n:3,b:3,r:5,q:9,k:0}[piece.type]),0);
-  const used=new Set(["evaluation"]),paragraphs=[];
-  if(terminal){
-    const endings={checkmate:t("Checkmate. The side to move has no legal reply to check.","কিস্তিমাত। কিস্তি সরানোর বৈধ চাল নেই।"),stalemate:t("Stalemate. There is no legal move and the king is not in check.","স্টেলমেট। বৈধ চাল নেই এবং রাজা কিস্তিতেও নেই।"),"insufficient-material":t("Draw by insufficient mating material.","কিস্তিমাত দেওয়ার মতো ঘুঁটি না থাকায় ড্র।"),"fifty-move":t("The fifty-move draw condition is present in this FEN.","এই FEN-এ পঞ্চাশ চালের ড্রয়ের শর্ত পূরণ হয়েছে।")};
-    return {headline:t("Understand the ending","শেষ অবস্থাটি বুঝুন"),paragraphs:[endings[terminal]||terminal,t(lessons[5].en,lessons[5].bn)],focus:[{title:t("Study the next position","পরের অবস্থান শিখুন"),description:t("Try a new puzzle and compare your candidates.","নতুন পাজলে সম্ভাব্য চাল মিলিয়ে দেখুন।"),mode:"puzzles"}],sources:[{id:"evaluation",title:lessons[5].title}],provider:"verified-rules"};
+  const board = studyPosition(fen), bn = locale === "bn", t = (en, bnText) => bn ? bnText : en;
+  const turn = board.turn() === "w" ? t("White", "সাদা") : t("Black", "কালো");
+  const facts = board.board().flat().filter(Boolean), nonKings = facts.filter(piece => piece.type !== "k");
+  const material = color => facts.filter(piece => piece.color === color).reduce((sum, piece) =>
+    sum + ({p:1, n:3, b:3, r:5, q:9, k:0}[piece.type]), 0);
+  const source = id => ({id, title:bn ? sourceNames[id] : lessons.find(row => row.id === id).title});
+  const used = new Set(["evaluation"]), paragraphs = [];
+  if (terminal) {
+    const endings = {
+      checkmate:t("Checkmate. The side to move has no legal reply to check.","কিস্তিমাত। কিস্তি সরানোর বৈধ চাল নেই।"),
+      stalemate:t("Stalemate. There is no legal move and the king is not in check.","স্টেলমেট। বৈধ চাল নেই এবং রাজা কিস্তিতেও নেই।"),
+      "insufficient-material":t("Draw by insufficient mating material.","কিস্তিমাত দেওয়ার মতো ঘুঁটি না থাকায় ড্র।"),
+      "fifty-move":t("The fifty-move draw condition is present in this position.","পঞ্চাশ চালের ড্রয়ের শর্ত পূরণ হয়েছে।"),
+      repetition:t("Threefold repetition. This position occurred at least three times in the supplied moves.","একই অবস্থান তিনবার। দেওয়া চালগুলোতে এই অবস্থান অন্তত তিনবার এসেছে।")
+    };
+    return {
+      headline:t("Understand the ending","শেষ অবস্থাটি বুঝুন"),
+      paragraphs:[endings[terminal] || terminal, t("Go back one move to examine the decision that led here.","এক চাল ফিরে দেখুন কোন সিদ্ধান্তে এই অবস্থান হলো।")],
+      focus:[{title:t("Study the next position","পরের অবস্থান শিখুন"),description:t("Try a new puzzle and compare your candidates.","নতুন পাজলে সম্ভাব্য চাল মিলিয়ে দেখুন।"),mode:"puzzles"}],
+      sources:[source("evaluation")], provider:"verified-rules"
+    };
   }
-  paragraphs.push(t(`${turn} to move. There are ${board.moves().length} legal moves${board.isCheck()?", and the king is in check":""}.`,`${turn}র চাল। ${board.moves().length}টি বৈধ চাল আছে${board.isCheck()?" এবং রাজা কিস্তিতে আছে":""}।`));
-  if(board.isCheck())used.add("checks");else if(Number(fen.split(" ")[5])<10)used.add("development");
-  if(nonKings.length<=10)used.add("endgame");else used.add("candidates");
-  const best=lines[0];
-  if(best?.uci&&best.pv?.length){
-    const pv=legalPv(fen,best.pv.map(row=>row.uci));
-    if(pv&&pv[0]?.uci===best.uci)paragraphs.push(t(`The engine’s leading candidate is ${pv[0].san}. Read the continuation: ${pv.slice(0,6).map(row=>row.san).join(" → ")}. Replay it on the board and identify the opponent’s reply.`,`ইঞ্জিনের প্রথম সম্ভাব্য চাল ${pv[0].san}। লাইনটি দেখুন: ${pv.slice(0,6).map(row=>row.san).join(" → ")}। বোর্ডে চালগুলো দিয়ে প্রতিপক্ষের জবাব বুঝুন।`));
+  const legal = board.moves().length;
+  paragraphs.push(t(turn+" to move. "+legal+" legal "+(legal===1?"move":"moves")+(board.isCheck()?". The king is in check":"")+".",
+    turn+"র চাল। "+legal+"টি বৈধ চাল আছে"+(board.isCheck()?" এবং রাজা কিস্তিতে আছে":"")+"।"));
+  const verified = lines.flatMap(line => {
+    const pv = Array.isArray(line?.pv) && legalPv(fen,line.pv.map(row => row?.uci));
+    return pv?.length && pv[0].uci === line.uci ? [pv] : [];
+  });
+  const [best, second] = verified;
+  const endsInMate = best?.at(-1)?.san.endsWith("#");
+  if (best) {
+    const san = best[0].san, reply = best[1]?.san;
+    if (intent === "plan") {
+      if (second) paragraphs.push(t("Compare "+san+" with "+second[0].san+". Play each line from the same starting position.",
+        san+" আর "+second[0].san+" তুলনা করুন। একই অবস্থান থেকে দুটি লাইন খেলে দেখুন।"));
+      if (reply) paragraphs.push(t("After "+san+", try answering "+reply+" before you reveal the next move.",
+        san+" দেওয়ার পর "+reply+" এলে কী খেলবেন, পরের চাল দেখার আগেই ভাবুন।"));
+    }
+    paragraphs.push(describeStep(fen,best[0].uci,locale));
+    if (best.length > 1) {
+      const line = best.slice(0,6).map(row => row.san).join(" → ")+(best.length>6?" …":"");
+      paragraphs.push(t("Follow the line on the board. "+line+".","বোর্ডে লাইনটি অনুসরণ করুন। "+line+"।"));
+    }
   }
-  paragraphs.push(t(`Approximate material points: White ${material("w")}, Black ${material("b")} (P=1, N/B=3, R=5, Q=9).`,`ঘুঁটির আনুমানিক পয়েন্ট: সাদা ${material("w")}, কালো ${material("b")} (প্যাদা=১, ঘোড়া/হাতি=৩, নৌকা=৫, মন্ত্রী=৯)।`));used.add("material");
-  for(const id of used){const lesson=lessons.find(row=>row.id===id);paragraphs.push(t(lesson.en,lesson.bn));}
-  return {headline:intent==="plan"?t("A plan you can test","বোর্ডে যাচাই করার পরিকল্পনা"):t("Read the position, then calculate","অবস্থান বুঝুন, তারপর হিসাব করুন"),paragraphs,
-    focus:[{title:t("Calculate before revealing","দেখার আগে হিসাব করুন"),description:t("Choose two candidates and write down the opponent’s strongest reply.","দুটি চাল বেছে প্রতিপক্ষের সবচেয়ে শক্ত জবাব লিখুন।"),mode:"analysis"},{title:nonKings.length<=10?t("Board vision practice","ঘর চেনার অনুশীলন"):t("Tactical pattern practice","ট্যাকটিক্সের অনুশীলন"),description:t("Use a short training session to put the lesson into practice.","ছোট ট্রেনিং সেশনে শেখা বিষয়টি কাজে লাগান।"),mode:nonKings.length<=10?"training":"puzzles"}],sources:[...used].map(id=>({id,title:lessons.find(row=>row.id===id).title})),provider:"verified-rules"};
+  if (endsInMate) {
+    const finish = new Chess(fen);
+    for (const move of best) finish.move(move.san,{strict:true});
+    paragraphs.push(matingNet(finish,t));
+    used.add("mate");
+  } else {
+    const concept = board.isCheck() ? "checks" : nonKings.length <= 10 ? "endgame" :
+      Number(fen.split(" ")[5]) < 10 ? "development" : "candidates";
+    used.add(concept);
+    used.add("material");
+    const lesson = lessons.find(row => row.id === concept);
+    paragraphs.push(t(lesson.en,lesson.bn));
+    paragraphs.push(t("Material points before the move. White "+material("w")+", Black "+material("b")+".",
+      "চালের আগে ঘুঁটির আনুমানিক পয়েন্ট। সাদা "+material("w")+", কালো "+material("b")+"।"));
+  }
+  return {
+    headline:intent==="plan"?t("A plan you can test","বোর্ডে যাচাই করার পরিকল্পনা"):t("Read the position, then calculate","অবস্থান বুঝুন, তারপর হিসাব করুন"),
+    paragraphs,
+    focus:[{title:t("Analyse this position","এই অবস্থান বিশ্লেষণ করুন"),description:t("Try your own alternatives on the analysis board.","বিশ্লেষণের বোর্ডে নিজের পছন্দের চাল পরীক্ষা করুন।"),mode:"analysis"},
+      {title:nonKings.length<=10?t("Board vision practice","ঘর চেনার অনুশীলন"):t("Tactical pattern practice","ট্যাকটিক্সের অনুশীলন"),description:t("Use a short training session to put the lesson into practice.","ছোট ট্রেনিং সেশনে শেখা বিষয়টি কাজে লাগান।"),mode:nonKings.length<=10?"training":"puzzles"}],
+    sources:[...used].map(source),provider:"verified-rules"
+  };
 }

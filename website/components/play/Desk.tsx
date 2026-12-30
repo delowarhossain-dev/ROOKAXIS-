@@ -168,7 +168,7 @@ export default function Desk(){
         </div>
         {!initialized?<div className="desk-skeleton" role="status">{t("Preparing the board…","বোর্ড তৈরি হচ্ছে…")}</div>:
           <motion.div className={"desk-body mode-"+mode} key={mode} initial={reduced?false:{opacity:.7,y:8}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.34,ease:[.22,.8,.2,1]}}>
-            {mode==="lobby"?<Lobby/>:mode==="coach"?<ChessMind/>:mode==="variants"?<Variants/>:mode==="tournaments"?<Tournaments/>:mode==="studies"?<Studies/>:mode==="training"?<Training number={number}/>:mode==="computer"?<PlayGame/>:mode==="online"?<PlatformOnline/>:mode==="analysis"?<Review initial={study} remember={setStudy}/>:
+            {mode==="lobby"?<Lobby/>:mode==="coach"?<ChessMind key={number} number={number} fromReview={number===1?study:undefined}/>:mode==="variants"?<Variants/>:mode==="tournaments"?<Tournaments/>:mode==="studies"?<Studies/>:mode==="training"?<Training number={number}/>:mode==="computer"?<PlayGame/>:mode==="online"?<PlatformOnline/>:mode==="analysis"?<Review initial={study} remember={setStudy}/>:
               mode==="library"?<Library/>:<Practice kind={mode} number={number}/>}
           </motion.div>}
         <div className="desk-footer"><span>{t("For study and casual play. Keep engines off during live games.","অনুশীলন আর বন্ধুত্বপূর্ণ খেলার জন্য। লাইভ খেলায় ইঞ্জিন বন্ধ রাখুন।")}</span>

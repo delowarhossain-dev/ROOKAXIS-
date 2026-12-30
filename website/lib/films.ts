@@ -27,7 +27,7 @@ export const films: Record<FilmId, Film> = {
       { at: 55.45, label: ["Notebooks", "খাতা"], action: { route: "studies", label: ["Open notebooks", "খাতা খুলুন"] } },
       { at: 58.3, label: ["Tournaments", "টুর্নামেন্ট"], action: { route: "tournaments", label: ["Set up an event", "টুর্নামেন্ট সাজান"] } },
       { at: 61.4, label: ["Online play", "অনলাইন খেলা"], action: { route: "online", label: ["Online play", "অনলাইন খেলা"] } },
-      { at: 65.4, label: ["ChessMind", "চেসমাইন্ড"], action: { route: "coach", label: ["Open ChessMind", "চেসমাইন্ড খুলুন"] } },
+      { at: 65.4, label: ["ChessMind", "চেসমাইন্ড"], action: { route: "coach&n=3&board=studio", label: ["Study this position", "এই অবস্থান শিখুন"] } },
       { at: 75.4, label: ["The study", "অনুশীলন"] }
     ]
   },

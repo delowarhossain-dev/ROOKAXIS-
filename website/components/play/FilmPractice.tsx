@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ChevronRight, Clapperboard, Lightbulb, RotateCcw, StepForward, TrendingUp } from "lucide-react";
+import { ArrowRight, BrainCircuit, Check, ChevronRight, Clapperboard, Lightbulb, RotateCcw, StepForward, TrendingUp } from "lucide-react";
 import { Chess, type PlayMove } from "@/lib/chess";
 import { filmLessons, lessonRecord, lessonStart } from "@/lib/film-lessons";
 import { readStore, writeStore } from "@/lib/storage";
@@ -74,6 +74,9 @@ export default function FilmPractice({ index }: { index: number }) {
       <button className="slim-link" onClick={rewind}><RotateCcw size={15}/>{t("Start over", "আবার শুরু")}</button>
       <a className="slim-link" href={withBasePath(filmLink(lesson.slug))}><Clapperboard size={15}/>{t("Watch the film", "ভিডিও দেখুন")}</a>
     </div>
+    <button className="slim-link" disabled={waiting} onClick={() => navigate("coach", 3 + index)}>
+      <BrainCircuit size={16}/>{t("Explore this position in ChessMind", "ChessMind-এ এই অবস্থান দেখুন")}
+    </button>
     <div className="lesson-picker" aria-label={t("Choose a study", "পাঠ বাছুন")}>
       {filmLessons.map((item, i) => <button key={item.slug} aria-pressed={index === i} onClick={() => {
         if (index !== i) navigate("training", 3 + i);
