@@ -212,6 +212,7 @@ export function GameResult({id,result,white,black,plies,children}:{
   const {t}=usePreferences();
   const [dismissed,setDismissed]=useState<string|null>(null);
   const close=()=>setDismissed(id);
+  const moves=Math.ceil(plies/2);
   return <>
     <section className="result-block" aria-label={t("Game result","খেলার ফলাফল")}>
       <div role="status" aria-atomic="true">
@@ -232,7 +233,7 @@ export function GameResult({id,result,white,black,plies,children}:{
           <b lang="en">{result.score}</b>
           <span><ChessPieceSvg piece="k" size={26}/><strong>{black}</strong></span>
         </div>
-        <p className="desk-note">{Math.ceil(plies/2)} {t("moves · The final position is yours to explore.","চাল · শেষ অবস্থান ও প্রতিটি চাল আবার দেখুন।")}</p>
+        <p className="desk-note">{moves} {t(moves===1?"move":"moves","চাল")} · {t("Explore the final position and every move.","শেষ অবস্থান ও প্রতিটি চাল আবার দেখুন।")}</p>
         <div className="conclusion-actions">{children}</div>
         <button className="slim-link conclusion-board" type="button" onClick={close}>{t("Keep viewing the board","বোর্ড দেখতে থাকুন")}</button>
       </div>

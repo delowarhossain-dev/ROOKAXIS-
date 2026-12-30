@@ -41,6 +41,32 @@ test('unavailable account service offers working local routes',async({page})=>{
   await expect(page).toHaveURL(/mode=computer/);
 });
 
+test('checkmate result survives reload and reopens without duplicating the archive',async({page})=>{
+  await page.goto('play/?mode=computer');
+  await page.getByRole('group',{name:'Opponent',exact:true}).getByRole('button',{name:'Two players',exact:true}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  for(const [from,to] of [['f2','f3'],['e7','e5'],['g2','g4'],['d8','h4']]){
+    await square(page,from);await square(page,to);
+  }
+  const result=page.getByRole('dialog',{name:'Game over',exact:true});
+  await expect(result).toBeVisible();
+  await expect(result).toContainText('Checkmate');
+  await expect(result).toContainText('0–1');
+  await result.getByRole('button',{name:'Keep viewing the board',exact:true}).click();
+  await expect(result).toHaveCount(0);
+  await expect(page.locator('[data-square="h4"]')).toHaveAttribute('aria-label','Black queen h4');
+  await page.reload();
+  await expect(result).toBeVisible();
+  await expect(result).toContainText('Checkmate');
+  await result.getByRole('button',{name:'Keep viewing the board',exact:true}).click();
+  await page.getByRole('button',{name:'View result',exact:true}).click();
+  await expect(result).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('rookaxis.desk.games')||'[]').length)).toBe(1);
+  const download=page.waitForEvent('download');
+  await result.getByRole('button',{name:'PGN',exact:true}).click();
+  expect((await download).suggestedFilename()).toMatch(/^rookaxis-.*\.pgn$/);
+});
+
 test('Bengali preferences survive reload and fit the viewport',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('rookaxis.lang','bn'));
   await page.goto('play/?mode=online');
