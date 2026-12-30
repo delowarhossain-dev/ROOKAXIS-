@@ -1,0 +1,92 @@
+name: Render Website Launch Film
+
+on:
+  workflow_dispatch:
+    inputs:
+      render:
+        description: 'Render the MP4 after reviewing snapshots for this source revision'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-launch-film
+  cancel-in-progress: false
+
+env:
+  DO_NOT_TRACK: '1'
+  HYPERFRAMES_NO_TELEMETRY: '1'
+  HYPERFRAMES_SKIP_SKILLS: '1'
+  HYPERFRAMES_NO_UPDATE_CHECK: '1'
+
+jobs:
+  film:
+    name: Check and render website film
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: brag-output/composition
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+      - name: Install free runner video tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          mkdir -p ../render-evidence
+      - name: Diagnose renderer and prepare Chromium
+        run: |
+          node ../../.agents/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.82 doctor --json > ../render-evidence/doctor.json
+          node ../../.agents/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.82 browser ensure
+      - name: Check runtime, layout, motion and contrast
+        run: |
+          node ../../.agents/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.82 check --json --snapshots --samples 15 > ../render-evidence/check.json
+          python ../verify-film.py check ../render-evidence/check.json
+      - name: Save visual review frames
+        run: |
+          node ../../.agents/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.82 snapshot --at 2,5,8.7,13.5,18 --output ../render-evidence/frames --json > ../render-evidence/snapshots.json
+      - name: Render reviewed composition
+        if: inputs.render
+        run: |
+          node ../../.agents/skills/hyperframes/scripts/plugin-cli.mjs --cli-version 0.10.82 render --quality delivery --fps 30 --workers 2 --output ../brag.raw.mp4
+          ffmpeg -y -ss 8.7 -i ../brag.raw.mp4 -frames:v 1 -q:v 2 ../brag.jpg
+          ffmpeg -y -i ../brag.raw.mp4 -i ../brag.jpg -filter_complex "[0:v][1:v]overlay=0:0:enable='eq(n,0)'[v]" -map '[v]' -an -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p -movflags +faststart ../brag.mp4
+          python ../verify-film.py video ../brag.mp4 > ../render-evidence/ffprobe.json
+          ffmpeg -y -ss 0 -i ../brag.mp4 -frames:v 1 ../render-evidence/frame-zero.png
+          ffmpeg -y -ss 13.5 -i ../brag.mp4 -frames:v 1 ../render-evidence/decoded-review.png
+      - name: Record source revision and download link
+        if: always()
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '%s\n' "$SOURCE_SHA" > ../source-sha.txt
+          printf '### Website launch film\n\nSource: `%s`\n\n[Download film and evidence](%s) from the workflow artifacts.\n\nIntentionally silent; no paid generation.\n' "$SOURCE_SHA" "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain film, editable source and verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rookaxis-website-film-${{ github.sha }}
+          path: |
+            brag-output/brag.mp4
+            brag-output/brag.jpg
+            brag-output/brag-plan.md
+            brag-output/composition-brief.md
+            brag-output/share-copy.txt
+            brag-output/source-sha.txt
+            brag-output/render-evidence/
+            brag-output/composition/index.html
+            brag-output/composition/compositions/
+            brag-output/composition/assets/
+            brag-output/composition/hyperframes.json
+            brag-output/composition/meta.json
+          retention-days: 30
+          if-no-files-found: error

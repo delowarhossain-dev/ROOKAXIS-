@@ -10,9 +10,9 @@ The browser job downloads that exact Pages export without rebuilding. Chromium c
 
 After these pass, a disposable Ubuntu runner builds all four production images sequentially to control peak memory. It starts Postgres, Redis, Mailpit, API, Rust games, Stockfish worker and the web gateway. The rehearsal registers and verifies two accounts, verifies study answers, consent and withdrawal, rated matching, illegal-move rejection, restart recovery, idempotency, checkmate persistence, rating application, archives, blocking and password reset. It also checks video range responses, the 3D model and private-path exclusion. A database dump is restored into a separate database; user/game/event/rating row counts must agree.
 
-Runner passwords, emails, databases, dumps, contributions and model weights are never uploaded. Only the credential-free JSON reports and image digest manifest are retained for 14 days. The static Pages export is retained for 7 days. Failed commands fail the workflow. No training, paid model calls or film rendering runs in CI.
+Runner passwords, emails, databases, dumps, contributions and model weights are never uploaded. Only the credential-free JSON reports and image digest manifest are retained for 14 days. The static Pages export is retained for 7 days. Failed commands fail the workflow. Platform verification performs no training or paid model calls. A separate manually dispatched `Render Website Launch Film` workflow checks and renders the silent website film; it does not run on every platform commit. Its source, plan and download instructions are in [`brag-output`](../../brag-output/README.md).
 
-On a successful `main` push the exact images exercised by the rehearsal are pushed to:
+On a successful `main` push or explicit validation dispatch, the exact images exercised by the rehearsal are pushed to:
 
 ```
 ghcr.io/delowarhossain-dev/rookaxis-web:<full-commit-sha>
@@ -24,6 +24,40 @@ ghcr.io/delowarhossain-dev/rookaxis-ai:<full-commit-sha>
 Use the digests in the workflow's `platform-evidence/images.txt` when deploying. A failed publish blocks Pages. Rerunning the commit is supported; no mutable `latest` tag is used. Images target Linux amd64, matching the tested GitHub runner. Other architectures are unverified. Package visibility is controlled in GitHub Packages; a private package requires a read credential on the deployment host. The Actions `GITHUB_TOKEN` handles CI publication; no personal token is stored in the repository.
 
 `Deploy Verified Website` consumes the Pages artifact from that exact successful main run. It checks the run's repository, event and conclusion, and rejects a superseded main SHA before deployment. It does not rebuild the site or package extension assets. The current project-site base path is `/ROOKAXIS-`; update and verify that build setting before moving to a root custom domain.
+
+## Automatic website dependency delivery
+
+`Deliver Verified Dependencies` runs after successful platform verification, every
+six hours, or on explicit dispatch. GitHub's native auto-merge setting is disabled;
+this workflow implements a narrower serialized policy using the repository's
+temporary `GITHUB_TOKEN`. No personal token is stored. It executes only the
+delivery script checked out from `main`; it never executes PR code in its
+privileged job and never consumes an untrusted artifact.
+
+Only same-repository Dependabot PRs targeting `main`, under the website npm branch
+prefix, are eligible. Changes must be modifications to the website/API package
+manifests and lockfiles. Manifest edits can only update existing registry semver
+dependencies; script changes, new dependency sources, workflow changes, extension
+edits and other product changes require engineering review. Lockfile-only updates
+still require the complete platform pipeline.
+
+The workflow first requires a green current `main`. It updates an eligible branch
+with current `main` when GitHub can merge it cleanly, then explicitly dispatches
+the full platform workflow. All seven required jobs, including browser tests and
+the real-stack recovery rehearsal, must succeed for the current head. It commits
+the exact tested tree with the tested main/head as parents and performs a non-force
+ref update. A concurrent change to `main` causes GitHub to reject the update. It
+never overwrites a conflict or merges through failed, missing or pending checks.
+One dependency update is delivered per invocation.
+
+Because writes made by `GITHUB_TOKEN` do not trigger normal push workflows, the
+script explicitly dispatches `Platform Quality & Delivery` on the new `main`.
+That run publishes verified images and hands the exact export to Pages. A later
+scheduled invocation recovers a missing dispatch before considering another merge.
+Conflict or permission failures remain visible in Actions and require the agent to
+repair the underlying change; this is not a promise that arbitrary future updates
+can never conflict. Mixed extension/workflow dependency PRs are deliberately
+excluded from this website-only policy.
 
 ## What GitHub hosts
 
