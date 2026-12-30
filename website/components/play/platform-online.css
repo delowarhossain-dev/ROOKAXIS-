@@ -13,4 +13,6 @@
 .platform-auth-tabs [aria-pressed=true]{border-bottom-color:var(--acid);color:var(--acid)}
 .platform-safety{--line:var(--platform-line)}
 .platform-error{color:#f0b29a;background:#9b492411;border-left-color:#b27751}
+.platform-offline-actions{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}.platform-offline-actions .desk-button{white-space:normal;text-align:left}.platform-offline p:last-child{font-size:12px;margin-bottom:0}
+.platform-archive-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.platform-archive-actions:empty{display:none}
 @media(min-width:1200px){.play-desk:has(.platform-online) .desk-wrap{width:min(calc(100% - var(--gutter)*2),1240px)}}

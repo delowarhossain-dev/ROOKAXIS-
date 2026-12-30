@@ -22,11 +22,11 @@ Successful handlers return HTTP 200 JSON. Shared error envelope is `{error:strin
 | POST `/challenges` | GameRequest | `{id,challengeId,control,rated,expiresIn:900}`; player eligibility |
 | GET `/challenges/:id` | UUID | `{id,control,rated,expiresAt,gameId,creator}` while unexpired; authenticated link holder |
 | POST `/challenges/:id/accept` | UUID | `{status:'matched',gameId}`; eligible parties, no self/block; participant retry returns same game |
-| GET `/games` | optional ISO datetime query `cursor` | `{items,nextCursor}`; own games, up to30, created-at ordering |
+| GET `/games` | optional opaque string query `cursor` from the previous response | `{items,nextCursor}`; own games, up to30, descending `(created_at,id)` ordering; null cursor at end |
 | GET `/games/:id` | UUID | Own `live_games` row plus `gameId` and ordered `{seq,type,payload,createdAt}` events |
 | POST `/socket-ticket` | `{gameId:UUID}` | `{ticket,wsUrl:'/ws/v1',gameId}`; owned seat, 30-second single-use ticket |
 
-Archive items contain `id,control,rated,status,seq,result,createdAt,finishedAt,whiteId,blackId,whiteName,blackName`. Profile/rating and raw game fields are specified by the [dictionary](database-reference.md). Existing game detail returns the stored row shape to its participant; a stable DTO should avoid exposing new internal columns automatically. Equal archive timestamps need a composite cursor. [Realtime](realtime-spec.md) defines ticket consumption, socket protocol and recovery.
+Archive items contain `id,control,rated,status,seq,result,createdAt,finishedAt,whiteId,blackId,whiteName,blackName`. Treat `nextCursor` as opaque and URL-encode it. Its versioned key preserves PostgreSQL microseconds and the UUID tie breaker. Invalid, repeated or legacy timestamp cursors return HTTP 400; refresh from the first page. Cursors never grant access to another player's games. Pagination is a keyset traversal, not a snapshot: newly inserted newer games appear after a refresh. Profile/rating and raw game fields are specified by the [dictionary](database-reference.md). Existing game detail returns the stored row shape to its participant; a stable DTO should avoid exposing new internal columns automatically. [Realtime](realtime-spec.md) defines ticket consumption, socket protocol and recovery.
 
 ## Safety and study aliases
 

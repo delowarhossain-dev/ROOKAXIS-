@@ -17,6 +17,7 @@
     "platform:backup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra/backup.ps1",
     "test:platform": "npm --prefix services/api test",
     "test:platform:e2e": "node scripts/verify-platform.mjs",
+    "test:browser": "playwright test",
     "build:platform": "npm --prefix services/api run build",
     "ai:train": "node scripts/chessmind/train.mjs",
     "ai:evaluate": "node scripts/chessmind/train.mjs --evaluate",
@@ -42,6 +43,7 @@
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

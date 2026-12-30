@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, NotFoundException, ConflictExc
 import { z } from 'zod';
 import { Database, type Queryable } from './db.js';
 import { initialRating, poolFor, updateRating, type Rating } from './rating.js';
+import {archiveCursor,readArchiveCursor} from './archive-cursor.js';
 
 export type User = {id:string;name:string;email:string;emailVerified:boolean;isAnonymous?:boolean};
 export const controls=['1+0','3+2','5+0','10+0','15+10'] as const;
@@ -91,12 +92,15 @@ export class PlatformService {
       await tx.query('UPDATE challenges SET accepted_by=$2,game_id=$3 WHERE id=$1',[id,user.id,game.gameId]);return game;
     });
   }
-  async games(user:User,cursor?:string) {
-    const before=cursor?z.iso.datetime().parse(cursor):new Date(Date.now()+1000).toISOString();
-    const items=(await this.db.query(`SELECT g.id,g.control,g.rated,g.status,g.seq,g.result,g.created_at AS "createdAt",g.finished_at AS "finishedAt",g.white_id AS "whiteId",g.black_id AS "blackId",COALESCE(w.name,'Deleted player') AS "whiteName",COALESCE(b.name,'Deleted player') AS "blackName"
+  async games(user:User,cursor?:unknown) {
+    const before=readArchiveCursor(cursor);
+    const rows=(await this.db.query(`SELECT g.id,g.control,g.rated,g.status,g.seq,g.result,g.created_at AS "createdAt",g.finished_at AS "finishedAt",g.white_id AS "whiteId",g.black_id AS "blackId",COALESCE(w.name,'Deleted player') AS "whiteName",COALESCE(b.name,'Deleted player') AS "blackName",
+      to_char(g.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorTime"
       FROM live_games g LEFT JOIN "user" w ON w.id=g.white_id LEFT JOIN "user" b ON b.id=g.black_id
-      WHERE (g.white_id=$1 OR g.black_id=$1) AND g.created_at<$2 ORDER BY g.created_at DESC LIMIT 31`,[user.id,before])).rows;
-    const hasMore=items.length>30;if(hasMore)items.pop();return {items,nextCursor:hasMore?items.at(-1)?.createdAt:null};
+      WHERE (g.white_id=$1 OR g.black_id=$1) AND ($2::timestamptz IS NULL OR (g.created_at,g.id)<($2::timestamptz,$3::uuid))
+      ORDER BY g.created_at DESC,g.id DESC LIMIT 31`,[user.id,before?.at??null,before?.id??null])).rows;
+    const hasMore=rows.length>30;if(hasMore)rows.pop();const last=rows.at(-1);
+    return {items:rows.map(({cursorTime,...item})=>item),nextCursor:hasMore&&last?archiveCursor(last.cursorTime,last.id):null};
   }
   async game(user:User,id:string) {
     idInput.parse(id);
