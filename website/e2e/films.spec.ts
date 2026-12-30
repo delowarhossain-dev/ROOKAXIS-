@@ -234,16 +234,29 @@ test("the lobby continues the first unsolved film and offers a replay after the 
 
 test("Training cancels a pending defence, keeps failed and guided lines unsolved, and opens ChessMind", async ({page}) => {
   test.setTimeout(50000);
+  const now = Date.now();
+  await page.clock.install({time: now});
   await page.goto("play/?mode=training&n=7");
   const panel = page.locator(".lesson-panel");
   const board = page.locator(".training-stage");
   await expect(panel.locator("h2")).toContainText("The last exit");
-  await move(board,"h1","f1");
-  await panel.getByRole("button",{name:"Start over"}).click();
+  // The defence is deliberately quick. Even software WebGL must reach the
+  // pending state before we test both cancellation paths, without racing it.
+  await page.clock.pauseAt(now + 60000);
+  const check = async () => {
+    for (const sq of ["h1","f1"]) await board.locator('[data-square="'+sq+'"]').press("Enter");
+    await expect(panel.locator(".lesson-line span")).toHaveText(["Rf1+","· · ·"]);
+  };
+  await check();
+  await panel.getByRole("button",{name:"Start over"}).press("Enter");
+  await page.clock.fastForward(1200);
   await expect(panel.locator(".lesson-line span")).toHaveText(["· · ·"]);
-  await move(board,"h1","f1");
-  await panel.locator(".lesson-picker button").filter({hasText:films.passing.title[0]}).click();
+  await check();
+  await panel.locator(".lesson-picker button").filter({hasText:films.passing.title[0]}).press("Enter");
   await expect(panel.locator("h2")).toContainText(films.passing.title[0]);
+  await page.clock.fastForward(1200);
+  await expect(panel.locator(".lesson-line span")).toHaveText(["· · ·"]);
+  await page.clock.resume();
   await move(board,"e5","d6");
   await expect.poll(() => savedLessons(page)).toEqual(["passing"]);
   await panel.locator(".lesson-picker button").filter({hasText:films.castle.title[0]}).click();
