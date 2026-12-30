@@ -2,6 +2,8 @@
 
 A standalone Next.js static website for discovering and downloading the Rookaxis browser extension, with an interactive chess playground. All source, assets and build output belong to this `website` directory. The website does not need access to the extension's source files.
 
+The [master engineering specification](docs/engineering/README.md) records audits, implemented database/ERD, Rust/realtime, product/API contracts and all 40 AI documents. Its first implementation adds research-registry DDL, strict offline tools, lexical retrieval and a bilingual benchmark/report. [Validation](docs/engineering/foundation-validation.md) separates local evidence from remaining model comparison, human review and serving activation.
+
 GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [next film brief](docs/film-production-brief.md) records the expanded narrative and board-quality requirements; further rendering is deferred.
 
 ## Run locally

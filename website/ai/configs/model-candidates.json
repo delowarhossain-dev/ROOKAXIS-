@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Research comparison inventory; never a serving configuration",
+  "downloadAuthorizedByThisFile": false,
+  "candidates": [
+    {
+      "id": "Qwen/Qwen3.5-9B",
+      "role": "primary-candidate",
+      "source": "https://huggingface.co/Qwen/Qwen3.5-9B",
+      "declaredLicense": "Apache-2.0",
+      "revision": null,
+      "enabled": false,
+      "benchmarkStatus": "not-run",
+      "runtimeCompatibility": "not-validated-with-current-transformers-less-than-5-lock"
+    },
+    {
+      "id": "google/gemma-4-12B",
+      "role": "comparison-candidate",
+      "source": "https://huggingface.co/google/gemma-4-12B",
+      "declaredLicense": "Apache-2.0",
+      "revision": null,
+      "enabled": false,
+      "benchmarkStatus": "not-run",
+      "runtimeCompatibility": "not-validated-with-current-transformers-less-than-5-lock"
+    }
+  ]
+}
