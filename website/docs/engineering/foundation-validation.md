@@ -2,12 +2,12 @@
 
 ## Scope
 
-This records local checks for the selected repository audit, engineering specification and first AI foundation. Earlier [platform validation](../platform-validation.md) is separate; its Docker, browser, Rust and backup results are not newly run evidence here.
+This records checks for the selected repository audit, engineering specification and first AI foundation, followed by website reliability and GitHub delivery verification. Earlier [platform validation](../platform-validation.md) is separate; the linked Actions runs below provide new evidence for this milestone.
 
 | Check / working directory | Result |
 | --- | --- |
 | `npm test` / `website` | **68/68 passed**: rules, review, variants, rooms, local learning and study |
-| `npm test` / `website/services/api` | **18/18 passed**: 10 existing and 8 new registry tests |
+| `npm test` / `website/services/api` | **21/21 passed** after archive pagination and HTTP cursor regressions; includes 8 registry tests |
 | `.venv/Scripts/python.exe -m unittest discover -s tests -v` / `website/ai` | **28/28 passed**: 5 existing, 16 benchmark/retrieval and 7 tool/CLI tests |
 | `npm run typecheck` / website | Passed |
 | `npm run build:platform` / website | Passed; TypeScript account API build |
@@ -30,8 +30,12 @@ The generator uses a new empty database and never inspects or mutates a running 
 
 ## Limits and remaining acceptance
 
-Rust source was audited but unchanged. Cargo was unavailable on the checked PATH/standard installation location, so Rust tests were **not rerun**. No fresh full Docker stack, browser interaction, native PostgreSQL multi-session concurrency, load, backup/restore, public deployment or static Next.js export was performed. Earlier runbooks retain their own evidence. PGlite tests cannot prove production distributed-lock behavior or role isolation.
+Cargo was unavailable locally; Rust tests and production image builds run on GitHub instead. [Foundation run 52712046554](https://github.com/delowarhossain-dev/ROOKAXIS-/actions/runs/52712046554) passed all six jobs at commit `130f2e51acba9c0d7d920a398e840fa8681bc2bc`: workflow validation, website tests/types/static export, API tests/build/audit, Rust tests, locked Python tests, and the real Docker stack with restart recovery, isolated backup restore and versioned GHCR image publication. This is a disposable verification stack, not an always-on public backend.
+
+[Browser job 163143407571](https://github.com/delowarhossain-dev/ROOKAXIS-/actions/runs/52713965240/job/163143407571) subsequently passed **8/8** Chromium tests across desktop and Pixel 7 views, using the exact Pages export artifact. It covered saved legal moves, illegal-move rejection, unavailable online services, Bengali preferences, viewport fit and archive error/retry/deduplication. The archive browser case uses an explicit API fixture; database/authorization tests are separate. That overall run failed on dependency-update problems, so the browser result alone does not qualify that commit for deployment. The delivery workflow requires every job, including real-stack verification, to pass.
+
+PGlite tests and the Docker rehearsal cannot prove production multi-session concurrency, distributed-lock behavior under load, role isolation or availability. Public backend deployment and load acceptance remain launch gates. The generated dictionary excludes PostgreSQL 18's additional NOT NULL constraint catalog entries because nullability is already listed per column; the committed output remains identical with the updated test engine.
 
 The research registry lacks operator API/roles, artifact attestation, consent-to-registry bridge and serving activation. Tools/retrieval are offline and not wired into the worker/gateway. Both new candidates remain disabled/unpinned; actual comparison is **not run**. Independent chess/bilingual review of golden cases and knowledge is pending. [Backlog](implementation-backlog.md) and [AI debt](ai/40-ai-technical-debt-register.md) define acceptance before activation.
 
-No migration was applied to the running account database. No push, deployment, publication or paid compute occurred. User-provided root Mermaid PNGs were preserved. Foundation source/docs remain working-tree changes for review.
+No migration was applied to an existing user account database. Source/docs were committed and pushed to `main`; Actions applied migrations only to disposable verification databases and published the verified images described above. No paid service or model compute was provisioned. User-provided root Mermaid PNGs were preserved. See [GitHub delivery](../github-delivery.md) for the exact-artifact release path and live-hosting boundary.

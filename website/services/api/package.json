@@ -12,9 +12,9 @@
     "import:legacy": "tsx scripts/import-legacy.ts"
   },
   "dependencies": {
-    "@nestjs/common": "^11.0.0",
+    "@nestjs/common": "^12.8.0",
     "@nestjs/core": "^12.7.6",
-    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/platform-express": "^12.8.0",
     "better-auth": "^1.4.0",
     "express": "^5.1.0",
     "nodemailer": "11.4.1",

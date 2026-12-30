@@ -21,7 +21,9 @@ try{
   text+='## Tables\n\n'+tables.map(row=>`- [${row.table_name}](#${row.table_name.replaceAll('_','-')})`).join('\n')+'\n\n';
   for(const {table_name:table} of tables){
     const columns=(await db.query<{column_name:string;data_type:string;udt_name:string;is_nullable:string;column_default:string|null;is_identity:string}>(`SELECT column_name,data_type,udt_name,is_nullable,column_default,is_identity FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 ORDER BY ordinal_position`,[table])).rows;
-    const constraints=(await db.query<{name:string;definition:string}>(`SELECT c.conname AS name,pg_get_constraintdef(c.oid) AS definition FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname='public' AND t.relname=$1 ORDER BY c.contype,c.conname`,[table])).rows;
+    // PostgreSQL 18 also catalogs NOT NULL constraints. Nullability is already
+    // listed per column, so keep the dictionary stable across engine versions.
+    const constraints=(await db.query<{name:string;definition:string}>(`SELECT c.conname AS name,pg_get_constraintdef(c.oid) AS definition FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname='public' AND t.relname=$1 AND c.contype<>'n' ORDER BY c.contype,c.conname`,[table])).rows;
     const indexes=(await db.query<{indexdef:string}>('SELECT indexdef FROM pg_indexes WHERE schemaname=\'public\' AND tablename=$1 ORDER BY indexname',[table])).rows;
     text+=`## ${table}\n\n| Column | PostgreSQL type | Nullable | Default / identity |\n| --- | --- | --- | --- |\n`;
     for(const row of columns)text+=`| \`${cell(row.column_name)}\` | ${cell(row.data_type)} | ${cell(row.is_nullable)} | ${cell(row.is_identity==='YES'?'GENERATED AS IDENTITY':row.column_default)} |\n`;
