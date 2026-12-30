@@ -17,6 +17,9 @@ if(action==='init'){
   const secret=()=>randomBytes(32).toString('hex');
   await writeFile('infra/.env',`POSTGRES_PASSWORD=${secret()}\nBETTER_AUTH_SECRET=${secret()}\nAI_WORKER_SECRET=${secret()}\nPUBLIC_ORIGIN=http://localhost:8080\n`,{mode:0o600,flag:'wx'});
   await mkdir('.data/chessmind-v2',{recursive:true});
+  // Create the parent as the runner before Docker creates its root-owned bind mounts.
+  // The private backup copy must remain writable without changing database ownership.
+  await mkdir('.data/platform',{recursive:true,mode:0o700});
   await mkdir('output/platform',{recursive:true});
   docker(['config','--quiet']);
   console.log('Ephemeral runner secrets created; values are never published.');
