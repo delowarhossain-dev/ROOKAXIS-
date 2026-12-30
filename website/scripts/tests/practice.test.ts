@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chess, replay, verdict } from "../../lib/chess";
+import { openSync, readSync, readFileSync, closeSync } from "node:fs";
+import { chapterAt, filmClock, filmFiles, filmLink, filmOrder, films, filmStudy, linkedFilm } from "../../lib/films";
 import { filmLessons, lessonRecord, lessonStart } from "../../lib/film-lessons";
 import { gradeMove } from "../../lib/review";
 import { mergeRetries, readRetries, RETRY_LIMIT, retryKey, reviewedPositions, scheduleRetry, tryRetry } from "../../lib/retries";
@@ -31,6 +33,67 @@ test("the fourth choice has one unique mate and three stalemating promotions", (
     const game = new Chess(start);
     game.move("f8=" + piece, {strict: true});
     assert.equal(game.isStalemate(), true);
+  }
+});
+
+test("each film and chapter leads back to the corresponding study", () => {
+  const edit = JSON.parse(readFileSync("scripts/art/cinema/beats.json", "utf8"));
+  assert.deepEqual(filmOrder, filmLessons.map(lesson => lesson.slug));
+  assert.equal(linkedFilm("?film=missing"), filmOrder[0]);
+  assert.equal(filmClock(84.9), "01:24");
+  assert.equal(filmClock(-2), "00:00");
+  for (const [index, id] of filmOrder.entries()) {
+    const film = films[id];
+    assert.equal(film.lesson, index + 3);
+    assert.deepEqual(film.title, filmLessons[index].title);
+    assert.equal(filmStudy(id), "?mode=training&n=" + (index + 3) + "&board=studio");
+    const link = new URL(filmLink(id), "https://example.org/");
+    assert.equal(link.hash, "#film");
+    assert.equal(linkedFilm(link.search), id);
+    if (id !== "square") assert.equal(film.seconds, edit[id].duration);
+    assert.equal(film.chapters[0].at, 0);
+    for (const [i, chapter] of film.chapters.entries()) {
+      assert.ok(chapter.at < film.seconds);
+      assert.equal(chapterAt(film, chapter.at), chapter);
+      if (i > 0) assert.equal(chapterAt(film, chapter.at - 0.001), film.chapters[i - 1]);
+      if (id !== "square") assert.ok(edit[id].cuts.includes(chapter.at));
+    }
+  }
+});
+
+function fileHeader(path: string) {
+  const buffer = Buffer.alloc(12);
+  const fd = openSync("public" + path, "r");
+  try { assert.equal(readSync(fd, buffer), buffer.length); }
+  finally { closeSync(fd); }
+  return buffer.toString("ascii");
+}
+
+test("every cut includes a movie, poster and synchronised caption tracks within its runtime", () => {
+  const milliseconds = (stamp: string) => stamp.split(":").reduce((total, n) => total * 60 + Number(n), 0) * 1000;
+  for (const id of filmOrder) {
+    for (const portrait of [false, true]) {
+      const files = filmFiles(id, portrait);
+      assert.equal(fileHeader(files.movie).slice(4, 8), "ftyp");
+      assert.equal(fileHeader(files.poster).slice(8), "WEBP");
+    }
+    const tracks = ["en", "bn"].map(lang => {
+      const raw = readFileSync("public" + filmFiles(id, false).captions + "-" + lang + ".vtt", "utf8");
+      if (lang === "bn") assert.match(raw, /[\u0980-\u09ff]/);
+      const [header, ...cues] = raw.trim().split(/\r?\n\r?\n/);
+      assert.equal(header, "WEBVTT");
+      assert.ok(cues.length >= films[id].chapters.length);
+      let end = 0;
+      return cues.map(cue => {
+        const [time, ...body] = cue.split(/\r?\n/);
+        const [start, next] = time.split(" --> ").map(milliseconds);
+        assert.ok(body.join("").trim());
+        assert.ok(start >= end && next > start && next <= films[id].seconds * 1000, id + " " + time);
+        end = next;
+        return time;
+      });
+    });
+    assert.deepEqual(tracks[0], tracks[1]);
   }
 });
 

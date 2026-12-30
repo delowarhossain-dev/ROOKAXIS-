@@ -1,4 +1,5 @@
 import http from "node:http";
+import { streamFile } from "./stream-file.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,31 +49,10 @@ export const server=http.createServer((req,res)=>{
   }
   const size=fs.statSync(target).size;
   const ext=path.extname(target).toLowerCase();
-  const headers={
-    "Content-Type":types[ext]||"application/octet-stream",
-    "Content-Length":size,"X-Content-Type-Options":"nosniff","Accept-Ranges":"bytes",
-    "Cache-Control":relative.replaceAll("\\","/").startsWith("_next/static/")?
-      "public, max-age=31536000, immutable":"no-cache"
-  };
-  const range=req.headers.range;
-  let stream;
-  if(range&&status===200){
-    const match=/^bytes=(\d*)-(\d*)$/.exec(range);
-    const start=match?.[1]?Number(match[1]):Math.max(0,size-Number(match?.[2]));
-    const end=match?.[2]&&match[1]?Math.min(size-1,Number(match[2])):size-1;
-    if(!match||!Number.isSafeInteger(start)||start>=size||start>end){
-      res.writeHead(416,{"Content-Range":"bytes */"+size});return res.end();
-    }
-    headers["Content-Range"]="bytes "+start+"-"+end+"/"+size;
-    headers["Content-Length"]=end-start+1;
-    stream={start,end};status=206;
-  }
-  res.writeHead(status,headers);
-  if(req.method==="HEAD")return res.end();
-  const input=fs.createReadStream(target,stream);
-  input.on("error",()=>res.destroy());
-  res.on("close",()=>input.destroy());
-  input.pipe(res);
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Cache-Control",relative.replaceAll("\\","/").startsWith("_next/static/")?
+    "public, max-age=31536000, immutable":"no-cache");
+  return streamFile(req,res,target,size,types[ext]||"application/octet-stream",status);
 });
 rooms=attachRooms(server,{path:base+"/rooms",identifyRequest:request=>chessmind.identity(request)?.id,storage:openRoomStore({filename:roomDatabasePath(process.env.ROOMS_DATABASE||"rooms.sqlite")})});
 let stopped=false;

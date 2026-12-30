@@ -5,6 +5,8 @@ import { ArrowRight, Check, ChevronRight, Clapperboard, Lightbulb, RotateCcw, St
 import { Chess, type PlayMove } from "@/lib/chess";
 import { filmLessons, lessonRecord, lessonStart } from "@/lib/film-lessons";
 import { readStore, writeStore } from "@/lib/storage";
+import { filmLink } from "@/lib/films";
+import { withBasePath } from "@/lib/config";
 import Board from "../Board";
 import { useTrainer } from "../useTrainer";
 import { usePreferences } from "../Preferences";
@@ -68,7 +70,10 @@ export default function FilmPractice({ index }: { index: number }) {
       <button className="desk-button" disabled={waiting} aria-pressed={help} onClick={() => { setDraw(""); hint(); }}><Lightbulb size={16}/>{help ? t("Hide hint", "ইঙ্গিত লুকান") : t("Hint", "ইঙ্গিত")}</button>
       <button className="desk-button" disabled={waiting} onClick={() => { setDraw(""); follow(); }}><StepForward size={16}/>{t("Show move", "চাল দেখুন")}</button>
     </div>}
-    <button className="slim-link" onClick={rewind}><RotateCcw size={15}/>{t("Start over", "আবার শুরু")}</button>
+    <div className="recall-actions">
+      <button className="slim-link" onClick={rewind}><RotateCcw size={15}/>{t("Start over", "আবার শুরু")}</button>
+      <a className="slim-link" href={withBasePath(filmLink(lesson.slug))}><Clapperboard size={15}/>{t("Watch the film", "ভিডিও দেখুন")}</a>
+    </div>
     <div className="lesson-picker" aria-label={t("Choose a study", "পাঠ বাছুন")}>
       {filmLessons.map((item, i) => <button key={item.slug} aria-pressed={index === i} onClick={() => {
         if (index !== i) navigate("training", 3 + i);

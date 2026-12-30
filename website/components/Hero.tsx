@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, Play } from "lucide-react";
 import { useCallback, useState } from "react";
 import { RELEASE, withBasePath } from "@/lib/config";
+import { filmClock, filmFiles, films } from "@/lib/films";
 import type { AtelierPiece } from "@/lib/atelier";
 import { DownloadButton } from "./Common";
 import { usePreferences } from "./Preferences";
@@ -12,7 +13,7 @@ const pieces: [AtelierPiece, string, string][] = [["knight", "Knight", "ঘো�
 
 export default function Hero() {
   const { t, cue, bn } = usePreferences();
-  const { openFilm, isFilmOpen } = useFilm();
+  const { openFilm, isFilmOpen, selected } = useFilm();
   const [index, setIndex] = useState(0);
   const next = useCallback((direction: number) => {
     cue("switch");
@@ -38,8 +39,8 @@ export default function Hero() {
             <a href="#features" className="hero-tour-link">{t("Explore the extension", "এক্সটেনশন ঘুরে দেখুন")}<ArrowDown size={15}/></a>
           </div>
           <button className="hero-film-preview" type="button" onClick={() => openFilm()}>
-            <span className="hero-film-still"><img src={withBasePath("/studio/film-landscape.webp")} alt="" width="1600" height="900"/><span><Play size={13} fill="currentColor"/></span></span>
-            <span className="hero-film-copy"><span>{t("A queen for a square.", "একটি ঘরের জন্য মন্ত্রী।")}</span><span className="label">{t("Watch film", "ভিডিও দেখুন")}<i/>00:22</span></span>
+            <span className="hero-film-still"><img src={withBasePath(filmFiles(selected, false).poster)} alt="" width="1600" height="900"/><span><Play size={13} fill="currentColor"/></span></span>
+            <span className="hero-film-copy"><span>{t(...films[selected].title)}</span><span className="label">{t("Watch film", "ভিডিও দেখুন")}<i/>{filmClock(films[selected].seconds)}</span></span>
           </button>
         </div>
         <div className="art-stage">

@@ -1,6 +1,10 @@
-# Next film and interactive board production brief
+# Film and interactive board production
 
-Status: deferred specialist production. No generation or rendering is authorized by this document. The existing 22-second film stays available; it is not a demonstration of complete current platform coverage. The next film should be produced after visual direction and an animatic are reviewed. Do not spend credits on repeated speculative renders.
+The collection now contains the original 22-second film, **The price of a queen** (84 seconds) and **The fourth choice** (28 seconds). The new films have separately composed portrait cuts. Both use the [shared board set](../lib/studio-set.ts), the website’s 3D chess models and real legal continuations. The longer film uses captures of the local application and labels the features that need a server. It shows a research candidate as experimental.
+
+See the [production source and shot list](../scripts/art/cinema/SPEC.md) for the workflow and [review notes](../scripts/art/cinema/REVIEW.md) for the tests. Production used local resources. No paid media service ran. Human art direction approval and measurements on a physical midrange handset remain open.
+
+The original direction below provides the criteria for further editions.
 
 ## Narrative and deliverables
 

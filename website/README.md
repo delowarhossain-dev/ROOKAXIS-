@@ -4,7 +4,7 @@ A standalone Next.js static website for discovering and downloading the Rookaxis
 
 The [master engineering specification](docs/engineering/README.md) records audits, implemented database/ERD, Rust/realtime, product/API contracts and all 40 AI documents. Its first implementation adds research-registry DDL, strict offline tools, lexical retrieval and a bilingual benchmark/report. [Validation](docs/engineering/foundation-validation.md) separates local evidence from remaining model comparison, human review and serving activation.
 
-GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [next film brief](docs/film-production-brief.md) records the expanded narrative and board-quality requirements; further rendering is deferred.
+GitHub runs the platform quality checks, disposable full-stack recovery rehearsal and verified image publication. Pages deploys only the tested artifact from a successful main run. See [GitHub delivery](docs/github-delivery.md) for workflow gates, image deployment, rollback and the static/dynamic hosting boundary. The [film notes](docs/film-production-brief.md) document two new productions, their interactive lessons and the remaining device checks.
 
 ## Run locally
 
@@ -72,7 +72,7 @@ Opt-in game contributions are normalized into legal main lines without names, he
 
 - English and Bengali homepage with a cinematic chess atelier: a single Three.js canvas switches between Knight, King and Rook, with reflected studio lights, a quiet chess grid, contact shadows, keyboard rotation and touch dragging. Hero copy and the download action are visible immediately.
 - The hero renders only when visible, the tab is active and the film is closed; it settles after interaction. DPR is capped at 1.5 on desktop and 1.25 on small screens. Touch devices and Data Saver users see a matching poster until they tap or deliberately drag. Reduced motion removes the light sweep and pointer parallax; missing WebGL keeps posters and piece selection usable.
-- An original 22-second chess film with a wide 1600×900 master and a separately composed 720×900 handheld version. The film section plays inline; the hero opens a cinema dialog. Both share one player, mounted only after interaction, with explicit play/pause/replay, chapter seeking, loading feedback, blocked-playback recovery, retry and a direct-file fallback. Each screening starts muted, regardless of UI sound preferences. Native controls provide sound, seeking, fullscreen and English/Bengali WebVTT captions; Escape closes the dialog and returns focus to its trigger. Playback pauses offscreen or when the document is hidden, and resumes only on request.
+- Three original films (2 min 14 s total) with independent wide and portrait cuts, WebVTT captions in English and Bengali and a playable handoff. The hero opens a cinema dialog. The film section plays inline. No MP4 loads until the viewer starts a film or selects a chapter. Each screening starts muted and pauses when hidden. Sound, captions and playback position follow the viewer into cinema view. The player includes retry and a direct file link on failure.
 - A longer editorial narrative: a perspective scene, a four-chapter sticky study of Légal’s mate, an interactive extension-to-playground workflow, and the learning principles behind the browser desk. Every illustrated position follows legal moves. Chapter buttons and scrolling update the study board; all three workflow steps change the layered browser illustration. Examples are clearly labelled as authored illustrations.
 - Scroll-triggered entrances, hero depth, perspective-grid parallax, board transitions, layered workspace motion and a reading-progress line. Content stays visible without animation. Reduced motion removes the entrances and parallax, and scroll updates use passive listeners with one scheduled animation frame.
 - A four-tab feature desk for game review, engine profiles, openings and the bilingual coach. Arrow keys, Home and End move between tabs; the opening preview has all 26 opening families and working move controls. The engine profiles are illustrative; Stockfish runs in the separate playground.
@@ -94,7 +94,15 @@ The download action points to the existing public GitHub release ZIP. Version an
 
 ## Play the film board and review a game
 
-Open `/play/?board=studio` for the cinematic board, or `/play/?mode=puzzles&n=1&board=studio` for the exact film position: `Qg8+ Rxg8 Nf7#`. Studio is the default for new visitors; an existing Classic 2D preference remains respected unless the link explicitly requests Studio. Board settings switch between both experiences.
+Open `/play/?board=studio` for the cinematic board. Use board settings to switch to Classic 2D. Studio links explicitly request 3D and keep the playable fallback if WebGL is missing.
+
+| Film | Watch | Play the position |
+| --- | --- | --- |
+| The price of a queen · 84 s | `/?film=queen#film` | `/play/?mode=training&n=3&board=studio` |
+| The fourth choice · 28 s | `/?film=fourth#film` | `/play/?mode=training&n=4&board=studio` |
+| A queen for a square · 22 s | `/?film=square#film` | `/play/?mode=training&n=5&board=studio` |
+
+Each study has hints, replies, replay and a link back to its film. Finish a study to examine the line in review. The separate “My mistakes” queue at `/play/?mode=training&n=2` takes legal alternatives saved from completed game reviews and stores progress on the device.
 
 After playing, choose **Review & classify moves**, then **Review game** in Analysis. Finished games also offer **Analyse game**. You can import a PGN instead. Review runs the local Stockfish engine with up to depth 15 and 650 ms per search, comparing two candidates and using a root-restricted search when the played move is outside those candidates. A progress bar, Stop action and partial results are available. Classification runs in the study workspace, including for previously completed online games.
 
@@ -156,11 +164,13 @@ The standalone `npm start` room server supports casual guest play. Use the separ
 
 The live source is a Next.js/React application with `motion/react` and Three.js. It has not been published to a Framer account. To embed the hosted application in a Framer page, use [the supplied Code Component](integrations/framer/Rookaxis.tsx) and [its setup guide](integrations/framer/README.md). This embeds the application; it does not convert the source into editable Framer layers.
 
-The film is generated from the original scene under `scripts/art/`; it was not generated with Higgsfield. No external reference site's code, video or music is included.
+The films use original scene code under `scripts/art/`, the website’s own meshes and synthesized sound. Production used no Higgsfield credits or external footage.
 
 ## Recreate the hero and film media
 
-The checked-in media works without Python. To regenerate it, install Python with NumPy, Pillow, Playwright and `imageio-ffmpeg` (or provide an `FFMPEG` executable), plus a local Chrome installation. Run from `website/`:
+The checked-in media works without Python. See the [cinema source guide](scripts/art/cinema/SPEC.md) for the 84-second and 28-second films, and the [verification notes](scripts/art/cinema/REVIEW.md) for their delivery checks.
+
+To regenerate the original 22-second film and the hero posters, install Python with NumPy, Pillow, Playwright and `imageio-ffmpeg` (or provide an `FFMPEG` executable), plus a local Chrome installation. Run from `website/`:
 
 ```sh
 python scripts/art/atelier-posters.py
@@ -170,11 +180,11 @@ python scripts/art/film.py
 python scripts/art/film.py --portrait
 ```
 
-The scripts use an isolated local origin, local fonts and original chess models. Proof sheets go to `output/film/contact-landscape.jpg` and `contact-portrait.jpg`. Final MP4 and WebP files go to `public/studio/`; landscape video is limited to 9 MiB, portrait to 6 MiB, and each film poster to 150 KiB. The renderer checks these budgets before accepting its output. Rebuild the website after regenerating assets.
+The scripts use an isolated local origin, local fonts and original chess models. Proof sheets go to `output/film/contact-landscape.jpg` and `contact-portrait.jpg`. Final MP4 and WebP files go to `public/studio/`; the 22-second landscape video is limited to 9 MiB, portrait to 6 MiB, and each of its posters to 150 KiB. The renderer checks these budgets before accepting its output. Rebuild the website after regenerating assets.
 
 ## Assets and licenses
 
-- Original chess meshes, posters, film, foley and UI effects: `public/studio/`, `scripts/art/` and `lib/audio.ts`. The film contains sound effects, with no music track.
+- Original chess meshes, posters, film, foley and UI effects: `public/studio/`, `scripts/art/` and `lib/audio.ts`. The films use original sound effects without a music track.
 - Stockfish.js 19.0.2 / Stockfish 19: GPL v3. `prepare:engine` copies the independent npm package's lite single-thread JS/WASM and `Copying.txt` into `public/engine/`. License: `/engine/Copying.txt`. Corresponding source: <https://github.com/nmrugg/stockfish.js/tree/v19.0.2>. Keep the license and source attribution when distributing the engine.
 - Locally hosted fonts: Geist, Inter Tight, Instrument Serif, IBM Plex Mono and Hind Siliguri, distributed by their `@fontsource` packages under the SIL Open Font License. Their license texts remain in the installed packages.
 - Chess rules use `chess.js` (BSD-2-Clause), 3D uses Three.js (MIT), icons use Lucide (ISC), and animation uses Motion (MIT). Their respective package licenses apply.

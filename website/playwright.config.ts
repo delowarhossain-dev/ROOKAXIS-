@@ -10,7 +10,7 @@ export default defineConfig({
   timeout:30_000,
   reporter:[['list'],['html',{outputFolder:'output/browser-report',open:'never'}]],
   outputDir:'output/browser-results',
-  use:{baseURL:`http://127.0.0.1:4173${basePath}/`,trace:'retain-on-failure',screenshot:'only-on-failure'},
+  use:{channel:process.env.PLAYWRIGHT_CHANNEL || undefined,baseURL:`http://127.0.0.1:4173${basePath}/`,trace:'retain-on-failure',screenshot:'only-on-failure'},
   projects:[
     {name:'desktop-chromium',use:{...devices['Desktop Chrome']}},
     {name:'mobile-chromium',use:{...devices['Pixel 7']}},

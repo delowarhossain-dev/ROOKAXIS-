@@ -1,10 +1,11 @@
 import { Chess, DEFAULT_POSITION, replay, verdict } from "./chess";
 import type { RecordGame } from "./match";
 import { lineFor, puzzles } from "./study";
+import { films, type FilmId } from "./films";
 
 type Copy = [string, string];
 export type FilmLesson = {
-  slug: "queen" | "fourth" | "square";
+  slug: FilmId;
   title: Copy;
   start: string;
   san: string[];
@@ -19,7 +20,7 @@ export type FilmLesson = {
 export const filmLessons: FilmLesson[] = [
   {
     slug: "queen",
-    title: ["The price of a queen", "এক মন্ত্রীর দাম"],
+    title: films.queen.title,
     start: DEFAULT_POSITION,
     leadIn: "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1".split(" "),
     san: ["Bxf7+", "Ke7", "Nd5#"],
@@ -35,7 +36,7 @@ export const filmLessons: FilmLesson[] = [
   },
   {
     slug: "fourth",
-    title: ["The fourth choice", "চতুর্থ পছন্দ"],
+    title: films.fourth.title,
     start: "8/4NPBk/5K2/8/8/8/8/8 w - - 0 1",
     leadIn: [],
     san: ["f8=N#"],
@@ -45,7 +46,7 @@ export const filmLessons: FilmLesson[] = [
   },
   {
     slug: "square",
-    title: ["A queen for a square", "একটি ঘরের জন্য মন্ত্রী"],
+    title: films.square.title,
     start: puzzles[0].fen,
     leadIn: [],
     san: puzzles[0].san,

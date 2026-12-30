@@ -1,0 +1,91 @@
+// Build a self-contained, seekable HyperFrames composition from the actual site.
+import fs from "node:fs";
+import { resolve, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { Chess } from "chess.js";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+
+const source = dirname(fileURLToPath(import.meta.url));
+const root = resolve(source, "../../..");
+const require = createRequire(import.meta.url);
+const { filmLessons } = require(join(root, "lib/film-lessons.ts"));
+const out = join(root, "output/cinema");
+const short = process.argv.includes("--fourth");
+const phone = process.argv.includes("--portrait");
+const slug = short ? "fourth" : "queen";
+const lesson = filmLessons.find(v => v.slug === slug);
+const dest = join(out, (short ? "fourth" : "master") + (phone ? "-portrait" : ""));
+const width = phone ? 960 : 1920, height = phone ? 1200 : 1080;
+const dir = path => fs.mkdirSync(path, { recursive: true });
+const write = (name, value) => {
+  dir(dirname(join(dest,name)));
+  fs.writeFileSync(join(dest,name), value);
+};
+const copy = (file, name) => {
+  dir(dirname(join(dest,name)));
+  fs.copyFileSync(file, join(dest,name));
+};
+const san = [...lesson.leadIn, ...lesson.san];
+const game = new Chess(lesson.start);
+const state = () => game.board().flat().filter(Boolean);
+const positions = [state()];
+const moves = san.map((v,i) => {
+  if (!short && v === "Ke7") assert.deepEqual(game.moves(),["Ke7"]);
+  const move = game.move(v,{strict:true});
+  assert.equal(move.san,v);
+  positions.push(state());
+  return {from:move.from,to:move.to,type:move.piece,color:move.color,
+    promotion:move.promotion,san:move.san,number:Math.floor(i/2)+1};
+});
+assert(game.isCheckmate());
+const choices = {};
+if (short) {
+  for (const type of ["q","r","b","n"]) {
+    const trial = new Chess(lesson.start);
+    const move = trial.move({from:"f7",to:"f8",promotion:type});
+    assert(type==="n" ? trial.isCheckmate() : trial.isStalemate());
+    choices[type] = {san:move.san,men:trial.board().flat().filter(Boolean)};
+  }
+}
+const schedule = JSON.parse(fs.readFileSync(join(source,"beats.json"),"utf-8"))[slug];
+assert.equal(schedule.contacts.length,short?4:moves.length);
+const {duration} = schedule;
+const info = {slug,width,height,duration,positions,moves,choices,schedule,phone};
+write("score.js","export default "+JSON.stringify(info)+";\n");
+for (const name of ["studio-set","sculpture"]) {
+  const code = fs.readFileSync(join(root,"lib",name+".ts"),"utf8")
+    .replace('import { withBasePath } from "./config";','const withBasePath = path => "."+path;');
+  const options={target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext};
+  write(name+".js",ts.transpileModule(code,{compilerOptions:options}).outputText);
+}
+for (const name of ["king","queen","rook","bishop","knight","pawn"]) {
+  copy(join(root,"public/studio",name+".glb"),"studio/"+name+".glb");
+}
+copy(join(root,"public/studio/grain.png"),"studio/grain.png");
+for (const path of [
+  "build/three.module.js","build/three.core.js","examples/jsm/geometries/RoundedBoxGeometry.js",
+  "examples/jsm/loaders/GLTFLoader.js","examples/jsm/libs/meshopt_decoder.module.js",
+  "examples/jsm/utils/BufferGeometryUtils.js","examples/jsm/utils/SkeletonUtils.js"
+]) copy(join(root,"node_modules/three",path),"three/"+path);
+for (const [name,path] of Object.entries({
+  tight:"@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
+  serif:"@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2",
+  geist:"@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
+  mono:"@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"
+})) copy(join(root,"node_modules",path),name+".woff2");
+copy(join(root,"output/tools/cinema/node_modules/gsap/dist/gsap.min.js"),"gsap.min.js");
+for (const file of ["stage.js","edit.js","graphics.js"]) copy(join(source,file),file);
+if (!short) for (const file of fs.readdirSync(join(out,"captures")).filter(v=>v.endsWith(".png")))
+  copy(join(out,"captures",file),"captures/"+file);
+const audio = join(out,slug+".wav");
+if (fs.existsSync(audio)) copy(audio,"foley.wav");
+const page = fs.readFileSync(join(source,"composition.html"),"utf8")
+  .replaceAll("$WIDTH",String(width)).replaceAll("$HEIGHT",String(height))
+  .replaceAll("$DURATION",String(duration))
+  .replaceAll("$TITLE",lesson.title[0])
+  .replace("$AUDIO",fs.existsSync(audio)?
+    '<audio id="sound" class="clip" src="foley.wav" data-start="0" data-duration="'+duration+'" data-track-index="1" data-volume="1"></audio>':"");
+write("index.html",page);
+console.log(dest, width+"x"+height, duration+"s", moves.map(v=>v.san).join(" "));
