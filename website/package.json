@@ -44,7 +44,7 @@
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "@playwright/test": "1.66.1",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.188.0",
