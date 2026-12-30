@@ -22,6 +22,7 @@ export type DeskValue={
   toggle3d:()=>void;
   notice:(message:string)=>void;
   protect:(active:boolean)=>void;
+  releaseFinishedGame:(id:string)=>void;
 };
 export const DeskContext=createContext<DeskValue|null>(null);
 export function useDesk(){

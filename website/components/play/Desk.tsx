@@ -58,6 +58,11 @@ export default function Desk(){
   const [study,setStudy]=useState<ReviewState>();
   const [roomLocked,protect]=useState(false);
   const [accountGame,setAccountGame]=useState<string|null>(null);
+  const finishedAccountGame=useRef<string|null>(null);
+  const releaseFinishedGame=useCallback((id:string)=>{
+    finishedAccountGame.current=id;
+    setAccountGame(current=>current===id?null:current);
+  },[]);
   const locked=roomLocked||!!accountGame;
   const [initialized,ready]=useState(false);
   const nav=useRef<HTMLElement>(null);
@@ -67,7 +72,11 @@ export default function Desk(){
     let alive=true,inflight=false;
     async function check(){
       if(inflight)return;inflight=true;
-      try{const session=await platformApi<PlatformSession|null>('/api/v1/me');if(alive)setAccountGame(session?.activeGameId??null);}
+      try{const session=await platformApi<PlatformSession|null>('/api/v1/me');if(alive){
+        const active=session?.activeGameId??null;
+        // A final server snapshot wins over an older in-flight account response.
+        setAccountGame(active===finishedAccountGame.current?null:active);
+      }}
       catch{ /* The independent local preview has no account service. */ }
       finally{inflight=false;}
     }
@@ -140,7 +149,7 @@ export default function Desk(){
     setStudy({game,at});
   };
   const edit=(value:Style)=>{set(value);writeStore("style",value);cue("switch");};
-  const value={mode,style,navigate,look,settings:()=>show(true),toggle3d:()=>edit({...style,show3d:!style.show3d}),notice,protect};
+  const value={mode,style,navigate,look,settings:()=>show(true),toggle3d:()=>edit({...style,show3d:!style.show3d}),notice,protect,releaseFinishedGame};
   return <DeskContext.Provider value={value}>
     <main id="main" className="play-desk">
       <div className="desk-wrap">

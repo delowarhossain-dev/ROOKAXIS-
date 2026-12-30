@@ -18,7 +18,7 @@ type Archive={id:string;control:string;rated:boolean;status:string;whiteName:str
 type ArchivePage={items:Archive[];nextCursor:string|null};
 type Envelope={type:string;seq:number;id?:string;payload:PlatformGame&{message?:string}};
 export default function PlatformOnline(){
-  const {t,cue}=usePreferences(),{style,protect,look,navigate}=useDesk();
+  const {t,cue}=usePreferences(),{style,protect,look,navigate,releaseFinishedGame}=useDesk();
   const [available,setAvailable]=useState<boolean|null>(null),[legacy,setLegacy]=useState(false),[shared,setShared]=useState<string|null>(null),[session,setSession]=useState<PlatformSession|null>(null);
   const [control,setControl]=useState('3+2'),[rated,setRated]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[invite,setInvite]=useState('');
   const [gameId,setGameId]=useState(''),[game,setGame]=useState<PlatformGame|null>(null),[seq,setSeq]=useState(0),[connection,setConnection]=useState('connecting'),[pending,setPending]=useState(false),[confirm,setConfirm]=useState(false),[flip,setFlip]=useState(false),[tick,setTick]=useState(0),[archive,setArchive]=useState<Archive[]>([]);
@@ -47,7 +47,11 @@ export default function PlatformOnline(){
     }catch(e){if(epoch===archiveEpoch.current)setArchiveError((e as Error).message);}
     finally{if(epoch===archiveEpoch.current)setArchiveLoading(false);}
   };
-  useEffect(()=>{const active=!!session?.activeGameId&&!game?.result;protect(active);return()=>protect(false);},[session?.activeGameId,game?.result,protect]);
+  useEffect(()=>{
+    const active=!!session?.activeGameId&&!game?.result;protect(active);
+    if(gameId&&game?.result)releaseFinishedGame(gameId);
+    return()=>protect(false);
+  },[session?.activeGameId,gameId,game?.result,protect,releaseFinishedGame]);
   useEffect(()=>{if(gameId&&game?.result)return;const id=setInterval(()=>setTick(x=>x+1),100);return()=>clearInterval(id);},[gameId,game?.result]);
   useEffect(()=>{
     if(!gameId||!session)return;let alive=true,retries=0,timer:ReturnType<typeof setTimeout>;setGame(null);gameRef.current=null;setError('');setConnection('connecting');
