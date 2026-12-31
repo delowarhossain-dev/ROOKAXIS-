@@ -24,6 +24,22 @@ async function fallback(page: Page) {
   });
 }
 
+async function observeTitles(page: Page) {
+  // Observe actual frames. GPU antialiasing can change pixels after a scroll.
+  await page.addInitScript(() => {
+    const text = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(...args) {
+      if (this.canvas.matches(".screening canvas")) {
+        const data = this.canvas.dataset;
+        if (args[0] === "ROOKAXIS") data.caption = "";
+        if (args[0] === "Mate in one") data.alpha = String(this.globalAlpha);
+        data.caption += args[0] + " ";
+      }
+      return text.apply(this,args);
+    };
+  });
+}
+
 test("a film steps, pauses, changes crop and hands its exact position back to Analysis", async ({page,isMobile}) => {
   const errors = errorsFor(page);
   await page.goto("play/?mode=analysis&replay=queen");
@@ -95,8 +111,11 @@ test("resignation, including a zero-move game, keeps the result and a playable s
   await result.getByRole("button",{name:"Play again"}).click();
   for(const cell of ["e2","e4"]) await page.locator('[data-square="'+cell+'"]').press("Enter");
   await resign();
+  await expect(result.getByText("Find the finish")).toHaveCount(0);
   await result.getByRole("button",{name:"Watch game film"}).click();
   await expect(screen(page)).toContainText("3D unavailable", {timeout:15000});
+  await expect(screen(page).getByText("Find the finish")).toHaveCount(0);
+  await expect(screen(page).getByLabel("Thinking time")).toHaveCount(0);
   await page.keyboard.press("End");
   await expect(screen(page).locator(".screen-subtitle")).toContainText("White wins");
   await page.keyboard.press("Escape");
@@ -108,23 +127,197 @@ test("resignation, including a zero-move game, keeps the result and a playable s
   expect(errors).toEqual([]);
 });
 
+test("a checkmated local game opens a Black-to-move puzzle and returns to the untouched archive", async ({page}) => {
+  test.setTimeout(50000);
+  const errors = errorsFor(page);
+  await fallback(page);
+  await page.goto("play/?mode=computer");
+  await page.getByRole("group",{name:"Opponent",exact:true}).getByRole("button",{name:"Two players"}).click();
+  await button(page,"Start game").click();
+  for (const sq of ["f2","f3","e7","e5","g2","g4","d8","h4"]) {
+    await page.locator('[data-square="'+sq+'"]').press("Enter");
+  }
+  const result = page.getByRole("dialog",{name:"Game over"});
+  await expect(result).toContainText("Checkmate");
+  const archive = () => page.evaluate(() => localStorage.getItem("rookaxis.desk.games"));
+  await expect.poll(archive).toContain("d8h4");
+  const original = await archive();
+  await result.getByRole("button",{name:"Find the finish"}).click();
+  const dialog = screen(page);
+  const board = dialog.getByRole("group",{name:"Puzzle board"});
+  await expect(dialog.locator(".finish-side")).toHaveText("Black to move · Move 2");
+  await expect(dialog.getByRole("combobox",{name:"Last move"})).toHaveCount(0);
+  await expect(dialog.getByRole("region",{name:"Film preview"})).toHaveCount(0);
+  await expect(board.locator("[data-square]").first()).toHaveAttribute("data-square","h1");
+  await expect(board.locator(".marked,.previous")).toHaveCount(0);
+  await button(page,"Hint").click();
+  await expect(board.locator(".marked")).toHaveAttribute("data-square","d8");
+  await board.locator('[data-square="d8"]').press("Enter");
+  await board.locator('[data-square="h4"]').press("Enter");
+  await expect(dialog.locator(".finish-outcome")).toContainText("Solved with a hint");
+  await expect(dialog.locator(".finish-outcome")).toContainText("2… Qh4#");
+  await expect(board.locator('[data-square="h4"]')).toHaveAccessibleName("Black queen h4");
+  await button(page,"Create puzzle clip").click();
+  await expect(dialog.getByLabel("Thinking time")).toHaveValue("5");
+  await expect(dialog.getByLabel("First move")).toHaveValue("4");
+  await expect(dialog.getByLabel("Last move")).toHaveValue("4");
+  await expect(button(page,"Flip film board")).toHaveAttribute("aria-pressed","true");
+  const next = dialog.getByRole("button",{name:"Next move",exact:true});
+  await expect(next).toBeEnabled({timeout:15000});
+  await next.click();
+  await expect(dialog.locator(".screen-subtitle")).toHaveText("Mate in one · 5s");
+  await dialog.getByRole("button",{name:/Study this position/}).click();
+  await expect(page.locator('[data-square="d8"]')).toHaveAccessibleName("Black queen d8");
+  await expect(page.locator('[data-square="h4"]')).toHaveAccessibleName("Empty h4");
+  expect(await archive()).toBe(original);
+  expect(errors).toEqual([]);
+});
+
+test("castling puzzle shows a playable escape and the mate net without leaking the answer or losing edits", async ({page}) => {
+  test.setTimeout(50000);
+  const errors = errorsFor(page);
+  await fallback(page);
+  await page.goto("play/?mode=analysis&replay=castle");
+  const dialog = screen(page);
+  await expect(dialog).toContainText("3D unavailable",{timeout:15000});
+  const speed = dialog.getByLabel("Film speed");
+  const thinking = dialog.getByLabel("Thinking time");
+  const subtitle = dialog.locator(".screen-subtitle");
+  await thinking.selectOption("10");
+  await speed.selectOption("2");
+  await expect(subtitle).toHaveText("Mate in one · 10s");
+  await dialog.getByRole("checkbox").check();
+  await button(page,"4:5").click();
+  const time = await dialog.getByLabel("Film timeline").inputValue();
+  await button(page,"Find the finish").click();
+  const board = dialog.getByRole("group",{name:"Puzzle board"});
+  const sq = (square: string) => board.locator('[data-square="'+square+'"]');
+  await expect(dialog.locator(".finish-outcome")).not.toContainText("O-O");
+  await sq("e1").press("ArrowLeft");
+  await expect(sq("d1")).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("k");
+  await sq("h1").click();
+  await sq("f1").click();
+  await expect(dialog.locator(".finish-outcome")).toContainText("Check, but no mate");
+  await button(page,"Play Kg2").click();
+  await expect(sq("g2")).toHaveAccessibleName("Black king g2");
+  await button(page,"Undo reply").click();
+  await expect(sq("f3")).toHaveAccessibleName("Black king f3");
+  await button(page,"Try again").click();
+  await expect(dialog.locator(".finish-position")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(sq("e2")).toBeFocused();
+  await sq("e1").press("Enter");
+  await sq("e1").press("Escape");
+  await expect(sq("e1")).toHaveAttribute("aria-pressed","false");
+  await page.keyboard.press("Escape");
+  await expect(button(page,"Find the finish")).toBeFocused();
+  await expect(dialog.getByLabel("Film timeline")).toHaveValue(time);
+  await button(page,"Find the finish").click();
+  await sq("h1").click();
+  await sq("f1").click();
+  await button(page,"Try again").click();
+  await sq("e1").click();
+  await sq("g1").click();
+  await expect(dialog.locator(".finish-outcome")).toContainText("Solved on retry");
+  await expect(sq("f1")).toHaveAccessibleName("White rook f1");
+  await dialog.locator(".finish-map").getByRole("button",{name:"g2"}).click();
+  await expect(dialog.locator(".finish-flights p")).toContainText("g2 is guarded from g1");
+  await expect(board.locator(".marked")).toHaveCount(2);
+  await dialog.locator(".finish-map").getByRole("button",{name:"e4"}).click();
+  await expect(dialog.locator(".finish-flights p")).toContainText("occupied");
+  await button(page,"Back to film").click();
+  await expect(button(page,"Find the finish")).toBeFocused();
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  await expect(speed).toHaveValue("2");
+  await expect(button(page,"4:5")).toHaveAttribute("aria-pressed","true");
+  await expect(dialog.getByLabel("Film timeline")).toHaveValue(time);
+  await expect(subtitle).toHaveText("Mate in one · 10s");
+  await page.keyboard.press("ArrowRight");
+  await expect(subtitle).toContainText("35. O-O#");
+  await page.keyboard.press("ArrowLeft");
+  await expect(subtitle).toHaveText("Mate in one · 10s");
+  await page.keyboard.press("ArrowLeft");
+  await expect(subtitle).toHaveText("Opening titles");
+  expect(await dialog.evaluate(n => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("Bengali underpromotion puzzle supports cancelled promotion, stalemate, retry and a guided solution", async ({page}) => {
+  const errors = errorsFor(page);
+  await fallback(page);
+  await page.addInitScript(() => localStorage.setItem("rookaxis.lang","bn"));
+  await page.goto("play/?mode=analysis&replay=fourth");
+  const dialog = page.getByRole("dialog",{name:"খেলার ভিডিও"});
+  await button(page,"শেষ চাল খুঁজুন").click();
+  const board = dialog.locator(".finish-stage");
+  const promote = async () => {
+    for (const sq of ["f7","f8"]) await board.locator('[data-square="'+sq+'"]').press("Enter");
+    await expect(page.getByRole("dialog",{name:"বোড়েকে কী বানাবেন?"})).toBeVisible();
+  };
+  await promote();
+  await page.keyboard.press("Escape");
+  await expect(dialog.locator(".finish-outcome")).toContainText("এক চালে মাত");
+  await promote();
+  await button(page,"মন্ত্রী").click();
+  await expect(dialog.locator(".finish-outcome")).toContainText("স্টেলমেট");
+  await button(page,"আবার চেষ্টা করুন").click();
+  await button(page,"উত্তর দেখুন").click();
+  await expect(dialog.locator(".finish-outcome")).toContainText("খেলায় দেওয়া চাল");
+  await expect(board.locator('[data-square="f8"]')).toHaveAccessibleName("সাদা ঘোড়া f8");
+  expect(await dialog.evaluate(n => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
+  await button(page,"ধাঁধার ভিডিও বানান").click();
+  await expect(dialog.getByLabel("ভাবার সময়")).toHaveValue("5");
+  await expect(dialog.locator(".screen-subtitle")).toHaveText("সূচনা");
+  expect(errors).toEqual([]);
+});
+
+test("a puzzle clip conceals the answer, exports with a countdown and drops it after a trim", async ({page}) => {
+  test.setTimeout(90000);
+  const errors = errorsFor(page);
+  await fallback(page);
+  await observeTitles(page);
+  await page.goto("play/?mode=analysis&replay=passing");
+  const dialog = screen(page), frame = dialog.locator("canvas");
+  await expect(dialog).toContainText("3D unavailable",{timeout:15000});
+  const think = dialog.getByLabel("Thinking time");
+  await dialog.getByLabel("First move").selectOption("2");
+  await dialog.getByLabel("Film speed").selectOption("2");
+  await think.selectOption("5");
+  await expect(frame).toHaveAttribute("data-caption",/^ROOKAXIS YOUR MOVE White to move Mate in one 05 MOVE 25 $/);
+  await expect(frame).toHaveAttribute("data-alpha","1");
+  await dialog.getByRole("button",{name:"Next move",exact:true}).click();
+  await expect(frame).toHaveAttribute("data-caption",/exd6# Checkmate/);
+  await button(page,"Export video").click();
+  const render = dialog.locator(".film-render");
+  await expect(render).toContainText(/Render (?:MP4|WEBM)|lacks a compatible encoder/,{timeout:20000});
+  if (await render.locator("button.highlight").count()) {
+    await render.locator("button.highlight").click();
+    const link = render.locator("a[download]");
+    await expect(link).toBeVisible({timeout:55000});
+    const pending = page.waitForEvent("download");
+    await link.click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toMatch(/^rookaxis-puzzle-5s-2-2\.(?:mp4|webm)$/);
+    expect(await file.failure()).toBeNull();
+    await think.selectOption("10");
+    await expect(link).toHaveCount(0);
+  } else await expect(render).toContainText("lacks a compatible encoder");
+  await dialog.getByLabel("Last move").selectOption("1");
+  await expect(think).toHaveCount(0);
+  await expect(dialog.getByLabel("Film timeline")).toHaveValue("0");
+  await expect(frame).toHaveAttribute("data-caption",/ROOKAXIS REPLAY/);
+  await button(page,"Whole game").click();
+  await expect(think).toHaveValue("0");
+  expect(errors).toEqual([]);
+});
+
 test("no WebGL or video encoder still allows private replay, sound controls, study and long clips",async ({page})=>{
   const errors = errorsFor(page);
   await fallback(page);
-  await page.addInitScript(()=>{
-    Object.defineProperty(window,"VideoEncoder",{value:undefined,configurable:true});
-    // Observe the strings painted into the current frame. GPU antialiasing
-    // need not yield byte-identical screenshots after a scroll on mobile.
-    const text = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function(...args) {
-      if (this.canvas.matches(".screening canvas")) {
-        const data = this.canvas.dataset;
-        if (args[0] === "ROOKAXIS") data.caption = "";
-        data.caption += args[0] + " ";
-      }
-      return text.apply(this,args);
-    };
-  });
+  await observeTitles(page);
+  await page.addInitScript(()=>Object.defineProperty(window,"VideoEncoder",{value:undefined,configurable:true}));
   await page.goto("play/?mode=analysis");
   await button(page,"Import").click();
   const game = '[White "A long private name"]\n[Black "Secret opponent"]\n\n' +
@@ -168,7 +361,7 @@ test("Bengali film fits the viewport and one-move clips can be interrupted or do
   await expect(modal).toContainText("২ডি চালু আছে",{timeout:15000});
   await button(page,"ভিডিও তৈরি করুন").click();
   await expect(modal.locator(".film-render button.highlight,.film-render p[role=status]").first()).toBeVisible();
-  await expect(modal.locator(".film-render")).not.toContainText("যাচাই হচ্ছে");
+  await expect(modal.locator(".film-render")).not.toContainText("যাচাই হচ্ছে",{timeout:20000});
   if(await modal.locator(".film-render button.highlight").count()){
     const start = modal.locator(".film-render button.highlight");
     await start.click();

@@ -87,10 +87,10 @@ export async function createReplayStage(signal: AbortSignal) {
     set.theme(theme);
     set.board.visible = !macro;
     if (macro) {
-      // Start with the piece that will play the last move of this cut.
+      // Puzzle titles show the defending king, never the solving piece.
       const finish = reel.shots[reel.shots.length - 1].move;
-      const type = finish.promotion ?? finish.piece;
-      const { group, model, shadow } = actor(type, finish.color);
+      const type = reel.question ? "k" : finish.promotion ?? finish.piece;
+      const { group, model, shadow } = actor(type, reel.question ? (finish.color === "w" ? "b" : "w") : finish.color);
       group.position.set(0, 0, 0);
       shadow.visible = false;
       const box = bounds.get(type)!;
@@ -104,7 +104,11 @@ export async function createReplayStage(signal: AbortSignal) {
       for (const pose of choreography(reel, f, still)) place(pose);
       const base = flip ? 180 : 0;
       const close = shot.close && !outro && !still;
-      if (close) {
+      if (f.question) {
+        const drift = still ? 0 : ease(beat) - .5;
+        view(0, .33, 0, base + drift * 4, 74 + drift * 6, (vertical ? 24.25 : 19.3) - drift * .54,
+          vertical ? .5 : .678, vertical ? .593 : .501);
+      } else if (close) {
         const a = point(shot.move.from), b = point(shot.move.to);
         const check = shot.check && point(shot.check);
         const range = Math.hypot(a.x - b.x, a.z - b.z);
@@ -127,7 +131,7 @@ export async function createReplayStage(signal: AbortSignal) {
         const dist = (vertical ? 23.8 : 18.8) + (outro && !still ? .68 * ease(beat) : 0);
         view(0, .39, flip ? -.31 : .31, base + drift, rise, dist, vertical ? .5 : .671, vertical ? .585 : .493);
       }
-      if (!intro) {
+      if (!intro && !f.question) {
         const impact = still ? +(f.ply === shot.ply) : phase(p, .32, .68);
         mark(0, shot.move.from, .32 * (1 - .65 * impact), 0xbff54b);
         mark(1, shot.move.to, .37 + .36 * impact, 0xbff54b);

@@ -114,7 +114,8 @@ export default function FilmDownload({ reel, look, studio, speed, portrait, busy
           <span role="status">{t("Rendering", "তৈরি হচ্ছে")} {progress}%</span>
           <button type="button" className="cut-text" onClick={() => job.current?.abort()}>{t("Cancel export", "বাতিল করুন")}</button>
         </div>
-      </div> : file ? <a className="desk-button highlight" href={file.href} download={"rookaxis-" + reel.shots[0].ply + "-" + reel.shots.at(-1)!.ply + "." + file.ext}>
+      </div> : file ? <a className="desk-button highlight" href={file.href} download={"rookaxis-" +
+        (reel.question ? "puzzle-" + reel.question.seconds + "s-" : "") + reel.shots[0].ply + "-" + reel.shots.at(-1)!.ply + "." + file.ext}>
         <Download size={17}/>{t("Download", "ডাউনলোড")} {file.ext.toUpperCase()} · {file.size} MB
       </a> : <>
         <p>{sound ? t("Stereo sound included.", "স্টেরিও সাউন্ড চালু।") : t("Muted. Turn on the speaker for sound.", "নীরব ভিডিও। সাউন্ডের জন্য স্পিকার চালু করুন।")}</p>

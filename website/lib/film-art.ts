@@ -25,8 +25,8 @@ function shape(path: string) {
 type Surface = CanvasRenderingContext2D;
 
 function flat(ctx: Surface, width: number, height: number, reel: Reel, frame: FilmFrame, look: Look) {
-  const portrait = height > width, side = portrait ? width * .83 : height * .83;
-  const x = width * (portrait ? .5 : .68), y = height * (portrait ? .604 : .52);
+  const portrait = height > width, side = portrait ? width * .81 : height * .805;
+  const x = width * (portrait ? .5 : .68), y = height * (portrait ? .598 : .507);
   const sign = look.flip ? -1 : 1;
   const { shot, intro, ply } = frame;
   ctx.save();
@@ -38,7 +38,7 @@ function flat(ctx: Surface, width: number, height: number, reel: Reel, frame: Fi
     ctx.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#637462" : "#d2d2b7";
     ctx.fillRect(i % 8 - 4, Math.floor(i / 8) - 4, 1.003, 1.003);
   }
-  if (!intro) {
+  if (!intro && !frame.question) {
     for (const square of [shot.move.from, shot.move.to, shot.check]) {
       if (!square || (square === shot.check && ply < shot.ply)) continue;
       const pos = point(square);
@@ -109,7 +109,7 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     const { width, height } = canvas;
     const portrait = height > width, W = portrait ? 960 : 1600, H = portrait ? 1200 : 900;
     const frame = frameAt(reel, time);
-    const { shot, beat, intro, outro, p } = frame;
+    const { shot, beat, intro, outro, question, remaining, p } = frame;
     const { move, grade } = shot;
     const t = (en: string, bengali: string) => bn ? bengali : en;
     const name = (white: boolean) => {
@@ -139,11 +139,14 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
       catch { stage = undefined; fallback(); }
     }
     if (!stage) flat(c, W, H, reel, frame, look);
-    const veil = c.createLinearGradient(0, 0, portrait ? 0 : W, portrait ? H : 0);
-    veil.addColorStop(0, ink); veil.addColorStop(portrait ? .12 : .17, "#090b09f5");
-    veil.addColorStop(portrait ? .27 : .34, "#090b0977"); veil.addColorStop(portrait ? .36 : .53, "#090b0900");
-    c.fillStyle = veil; c.fillRect(0, 0, W, H);
-    if (shot.close && !intro && !outro && !still && stage) {
+    // A puzzle needs all 64 squares at full contrast, including the far rank.
+    if (stage && !question) {
+      const veil = c.createLinearGradient(0, 0, portrait ? 0 : W, portrait ? H : 0);
+      veil.addColorStop(0, ink); veil.addColorStop(portrait ? .12 : .17, "#090b09f5");
+      veil.addColorStop(portrait ? .27 : .34, "#090b0977"); veil.addColorStop(portrait ? .36 : .53, "#090b0900");
+      c.fillStyle = veil; c.fillRect(0, 0, W, H);
+    }
+    if (shot.close && !intro && !outro && !question && !still && stage) {
       const bottom = c.createLinearGradient(0, 0, 0, H);
       bottom.addColorStop(0, "#050806a9"); bottom.addColorStop(.14, "#05080600");
       bottom.addColorStop(.78, "#05080600"); bottom.addColorStop(1, "#050806c0");
@@ -181,14 +184,36 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     c.fillStyle = lime;
     c.beginPath(); c.arc(left + 6, top - 7, 6.2, 0, 2 * Math.PI); c.fill();
     text("ROOKAXIS", left + 27, top, portrait ? 24 : 21, ivory, "mono", 234);
-    const status = intro ? "REPLAY" : outro ? (look.result && reel.complete ? "RESULT" : "REPLAY") :
+    const replay = t("REPLAY", "পুনরায় দেখুন");
+    const status = question ? t("YOUR MOVE", "আপনার চাল") : intro ? (reel.question ? t("PUZZLE","ধাঁধা") : replay) : outro ? (look.result && reel.complete ? t("RESULT", "ফলাফল") : replay) :
       pad(frame.index + 1) + "   /   " + pad(reel.shots.length);
     text(status, right, top, portrait ? 25 : 21, ivory, "mono", 330, "right");
-    const appear = still ? 1 : intro ? .92 + .08 * phase(beat, 0, .25) : .33 + .67 * phase(beat, 0, outro ? .27 : .18);
+    const appear = still || question ? 1 : intro ? .92 + .08 * phase(beat, 0, .25) : .33 + .67 * phase(beat, 0, outro ? .27 : .18);
     const offset = (1 - appear) * 46;
     c.save(); c.globalAlpha = appear;
     c.translate(0, offset);
-    if (intro) {
+    if (question) {
+      const side = move.color === "w" ? t("White to move", "সাদার চাল") : t("Black to move", "কালোর চাল");
+      const cyan = "#97eff1";
+      text(side, left, portrait ? 151 : 272, portrait ? 37 : 42, cyan, "serif", portrait ? 545 : 440);
+      text(t("Mate in one", "এক চালে মাত"), left, portrait ? 246 : 381, portrait ? 87 : 101, ivory, "display", portrait ? 545 : 484);
+      const x = portrait ? right - 103 : left + 133, y = portrait ? 187 : 580, radius = portrait ? 80 : 104;
+      const turn = 2 * Math.PI, start = -Math.PI / 2;
+      const elapsed = still ? 1 - remaining / reel.question!.seconds : beat;
+      c.save();
+      c.translate(x, y);
+      for (let i = 0; i < 60; i++) {
+        const angle = start + turn * i / 60;
+        const a = Math.cos(angle), b = Math.sin(angle);
+        const r = radius + (i % 5 ? 12 : 21);
+        line(a * (radius + 6), b * (radius + 6), a * r, b * r,
+          i / 60 < elapsed ? "#ffffff31" : i % 5 ? "#c9d5d688" : ivory, i % 5 ? 1.5 : 2.8);
+      }
+      c.strokeStyle = cyan; c.lineWidth = 5;
+      c.beginPath(); c.arc(0, 0, radius - 3, start + elapsed * turn, start + turn); c.stroke();
+      text(pad(remaining), 0, radius * .32, radius * .94, ivory, "mono", radius * 1.5, "center");
+      c.restore();
+    } else if (intro) {
       const gap = portrait ? 338 : 562;
       const hero = portrait ? 76 : 109;
       text(name(true), left, portrait ? 204 : 361, hero, ivory, "display", gap);
@@ -214,8 +239,9 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
       }
     }
     c.restore();
-    const bottom = H - (portrait ? 56 : 52);
-    const label = intro ? pad(reel.shots.length) + "   /   " + t("HALF-MOVES", "অর্ধচাল") :
+    const bottom = H - (portrait ? 43 : 36);
+    const label = question ? t("MOVE ", "চাল ") + shot.number :
+      intro ? pad(reel.shots.length) + "   /   " + t("HALF-MOVES", "অর্ধচাল") :
       outro ? (reel.complete ? t("FINAL POSITION", "শেষ অবস্থান") : t("EXCERPT", "নির্বাচিত অংশ")) :
       shot.move.from + "   →   " + shot.move.to;
     text(label, left, bottom, portrait ? 26 : 22, ivory, "mono", 353);

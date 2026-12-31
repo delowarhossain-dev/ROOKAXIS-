@@ -119,7 +119,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
   const {rows,grades}=pending||stored.result||{rows:[],grades:[]};
   const draft=stored.saved&&!stored.failed?undefined:stored.result;
   const [auto,autoplay]=useState(false);
-  const [screening,screen]=useState(!!initial?.screening&&!!initial.game.moves.length);
+  const [screening,screen]=useState<ReviewState["screening"]>(initial?.game.moves.length ? initial.screening ?? false : false);
   function closeScreening(){
     screen(false);
     const url=new URL(window.location.href);
@@ -329,7 +329,7 @@ export default function Review({initial,remember}:{initial?:ReviewState;remember
     </div>
     {modal&&<InputGame load={item=>load(item)} close={()=>input(false)}/>}
     {screening&&count>0&&<Modal media title={t("Game film","খেলার ভিডিও")} onClose={closeScreening}>
-      <Screening record={record} history={history} grades={stored.result?.grades} at={at} flip={flip}
+      <Screening record={record} history={history} grades={stored.result?.grades} at={at} flip={flip} startWithFinish={screening==="finish"}
         onStudy={ply=>{closeScreening();seek(ply);window.scrollTo({top:0,behavior:"instant"});}}/>
     </Modal>}
   </div>;

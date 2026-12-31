@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeftRight, Box, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard,
-  Download, Expand, Shrink, SlidersHorizontal, Square, Trophy
+  Download, Expand, Puzzle, Shrink, SlidersHorizontal, Square, Trophy
 } from "lucide-react";
 import { exportPgn, formatClock, replay, type Color, type Move, type Result } from "@/lib/chess";
 import { clocks, type Clock, type RecordGame, type Timing } from "@/lib/match";
@@ -241,6 +241,20 @@ export function GameResult({id,result,white,black,plies,children}:{
   </>;
 }
 
+export function GameFilmActions({game}:{game:RecordGame}){
+  const {t}=usePreferences();
+  const {look}=useDesk();
+  if(!game.ended||!game.moves.length)return null;
+  const watch=<button type="button" className="desk-button wide" onClick={()=>look(game,0,true)}><Clapperboard size={17}/>{t("Watch game film","খেলার ভিডিও দেখুন")}</button>;
+  if(game.ended.reason!=="mate")return watch;
+  return <div className="desk-pair game-film-actions">
+    {watch}
+    <button type="button" className="desk-button" onClick={()=>look(game,game.moves.length-1,"finish")}>
+      <Puzzle size={17}/>{t("Find the finish","শেষ চাল খুঁজুন")}
+    </button>
+  </div>;
+}
+
 export function GameEnd({game,rematch,extra}:{game:RecordGame;rematch?:()=>void;extra?:ReactNode}){
   const {t}=usePreferences();
   const {look}=useDesk();
@@ -249,6 +263,6 @@ export function GameEnd({game,rematch,extra}:{game:RecordGame;rematch?:()=>void;
     {rematch&&<button className="desk-button highlight" onClick={rematch}>{t("Play again","আবার খেলুন")}</button>}
     {extra}
     <div className="desk-pair"><button className="desk-button" onClick={()=>look(game)}>{t("Analyse game","বিশ্লেষণ করুন")}</button><PgnButton game={game}/></div>
-    {game.moves.length>0&&<button type="button" className="desk-button wide" onClick={()=>look(game,0,true)}><Clapperboard size={17}/>{t("Watch game film","খেলার ভিডিও দেখুন")}</button>}
+    <GameFilmActions game={game}/>
   </GameResult>;
 }

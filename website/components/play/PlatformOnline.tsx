@@ -8,7 +8,7 @@ import type { RecordGame } from '@/lib/match';
 import Board from '../Board';
 import { usePreferences } from '../Preferences';
 import { useDesk } from './DeskContext';
-import { Confirmation,Frame,GameResult,PgnButton } from './controls';
+import { Confirmation,Frame,GameFilmActions,GameResult,PgnButton } from './controls';
 import PlatformAccount from './PlatformAccount';
 import PlatformSafety from './PlatformSafety';
 import Online from './Online';
@@ -82,7 +82,13 @@ export default function PlatformOnline(){
   const lastTurn=last?{from:last.slice(0,2) as Square,to:last.slice(2,4) as Square}:undefined;
   const elapsed=game&&!game.paused&&!game.result&&connection==='connected'?Math.max(0,performance.now()-received.current):0;
   const clock=(side:'w'|'b')=>formatClock(Math.max(0,(side==='w'?game?.whiteMs??0:game?.blackMs??0)-(game?.turn===side?elapsed:0)));
-  const completed:RecordGame|null=game?.result?{id:gameId,kind:'online',side:game.whiteId===session?.user.id?'w':game.blackId===session?.user.id?'b':undefined,start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),white:game.whiteId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),ended:{winner:game.result.winner,reason:'record'}}:null;
+  const completed:RecordGame|null=game?.result?{
+    id:gameId,kind:'online',side:game.whiteId===session?.user.id?'w':game.blackId===session?.user.id?'b':undefined,
+    start:DEFAULT_POSITION,moves:game.moves.map(m=>m.uci),
+    white:game.whiteId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),
+    black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),
+    ended:{winner:game.result.winner,reason:game.result.reason==='checkmate'?'mate':'record'}
+  }:null;
   const endReasons:Record<string,string>={
     checkmate:t('Checkmate','কিস্তিমাত'),resignation:t('Resignation','হার মেনে নিয়েছেন'),agreement:t('By agreement','সম্মতিতে ড্র'),
     timeout:t('Time expired','সময় শেষ'),'timeout-insufficient-material':t('Time expired · insufficient material','সময় শেষ · মাত করার মতো ঘুঁটি নেই'),
@@ -104,6 +110,7 @@ export default function PlatformOnline(){
         }}>
           <button className="desk-button highlight" onClick={()=>{setGameId('');setGame(null);void refresh();}}>{t('Back to the hall','খেলার ঘরে ফিরুন')}<ArrowRight size={16}/></button>
           <div className="desk-pair"><button className="desk-button" onClick={()=>look(completed)}>{t('Review this game','খেলা বিশ্লেষণ')}</button><PgnButton game={completed}/></div>
+          <GameFilmActions game={completed}/>
         </GameResult>:<h3>{game.turn===side?t('Your move','আপনার চাল'):t('Their move','প্রতিপক্ষের চাল')}</h3>}
         {game.paused&&<p role="status">{t('Storage recovery: clocks are paused.','Storage recovery চলছে: ঘড়ি থেমে আছে।')}</p>}
         <div className="platform-move-list" aria-label={t('Moves','চাল')}>{game.moves.map((m,i)=><span key={i}>{i%2===0&&<small>{Math.floor(i/2)+1}.</small>}{m.san}</span>)}</div>

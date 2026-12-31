@@ -9,7 +9,7 @@ export type Style={show3d:boolean;theme:Theme;coordinates:boolean};
 export const defaultStyle:Style={show3d:true,theme:"sage",coordinates:true};
 export type Study={game:RecordGame;at:number;draft?:import("@/lib/review").ReviewUpdate};
 export type ReviewState=Study&{
-  screening?:boolean;
+  screening?:boolean|"finish";
   branches?:Study[];
   flip?:boolean;engine?:boolean;power?:number;numLines?:number;
 };
@@ -17,7 +17,7 @@ export type DeskValue={
   mode:Mode;
   style:Style;
   navigate:(mode:Mode,n?:number)=>void;
-  look:(game:RecordGame,at?:number,screening?:boolean)=>void;
+  look:(game:RecordGame,at?:number,screening?:ReviewState["screening"])=>void;
   train:(position?:string)=>void;
   retryPosition?:string;
   settings:()=>void;

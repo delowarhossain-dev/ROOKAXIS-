@@ -76,6 +76,9 @@
 .side-picker button,.time-grid button,.desk-button,.palettes button,.game-actions button { background:#222420; border:1px solid #393b36; }
 .desk-button { border-radius:6px; font-weight:540; min-height:42px; padding:10px 14px; }
 .desk-button.wide { min-height:51px; font-size:15px; justify-content:space-between; padding-inline:19px; }
+.game-film-actions { flex-wrap:wrap; }
+.game-film-actions .desk-button { flex:1 1 142px; min-height:46px; font-size:14px; padding:10px 8px; justify-content:center; }
+.game-film-actions .desk-button svg { flex:none; color:var(--acid); }
 .desk-button.highlight { color:var(--ink); background:var(--acid); border-color:var(--acid); font-weight:600; }
 .desk-button[aria-pressed=true],.time-grid button[aria-pressed=true],.side-picker button[aria-pressed=true],.palettes button[aria-pressed=true] { color:var(--acid); border-color:#addd51; background:#2a321e; }
 .strength-block .desk-line { font-size:15px; font-weight:540; letter-spacing:-.024em; }

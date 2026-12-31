@@ -165,7 +165,7 @@ export default function Board({fen,onPlay,disabled=false,flip=false,last,hint,co
   }
   function keyboard(e:KeyboardEvent,sq:Square){
     const i=order.indexOf(sq);
-    if(e.key==="Escape"){select(null);return;}
+    if(e.key==="Escape"){if(selected)e.preventDefault();select(null);return;}
     const next:Record<string,number>={
       ArrowLeft:i%8?i-1:i,ArrowRight:i%8===7?i:i+1,ArrowUp:Math.max(i-8,i%8),ArrowDown:Math.min(i+8,56+i%8),
       Home:i-i%8,End:i-i%8+7

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, FlipHorizontal2, Pause, Play, RectangleHorizontal, RectangleVertical,
-  RotateCcw, Scissors, StepBack, StepForward, Volume2, VolumeX
+  ArrowUpRight, FlipHorizontal2, Pause, Play, Puzzle, RectangleHorizontal, RectangleVertical,
+  RotateCcw, Scissors, StepBack, StepForward, Timer, Volume2, VolumeX
 } from "lucide-react";
 import type { Move } from "@/lib/chess";
 import type { RecordGame } from "@/lib/match";
@@ -10,12 +10,14 @@ import type { MoveGrade } from "@/lib/review";
 import { enableSound, soundContext } from "@/lib/audio";
 import { liveFoley } from "@/lib/film-foley";
 import { compositor, filmFonts, shotText, type Look } from "@/lib/film-art";
-import { direct, frameAt, notationFor, soundTrack, type Shot } from "@/lib/game-film";
+import { direct, frameAt, notationFor, soundTrack, withQuestion, type Shot } from "@/lib/game-film";
+import { findFinish } from "@/lib/finish";
 import type { createReplayStage } from "@/lib/replay-stage";
 import { usePreferences } from "../Preferences";
 import { useDesk } from "./DeskContext";
 import { useResult } from "./controls";
 import FilmDownload from "./FilmDownload";
+import FinishStudy from "./FinishStudy";
 
 type Studio = Awaited<ReturnType<typeof createReplayStage>>;
 type Props = {
@@ -24,15 +26,17 @@ type Props = {
   grades?: MoveGrade[];
   at: number;
   flip: boolean;
+  startWithFinish?: boolean;
   onStudy: (ply: number) => void;
 };
 type Camera = "cinema" | "fixed" | "classic";
 const stamp = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 const after = (shot: Shot) => shot.start + shot.span * .88;
 
-function useStage() {
+function useStage(needed: boolean) {
   const [stage, setStage] = useState<Studio | "loading" | "flat">("loading");
   useEffect(() => {
+    if (!needed) return;
     const ctrl = new AbortController();
     let active: Studio | undefined;
     const timeout = window.setTimeout(() => {
@@ -51,11 +55,11 @@ function useStage() {
       if (!ctrl.signal.aborted) setStage(active ?? "flat");
     });
     return () => { clearTimeout(timeout); ctrl.abort(); active?.dispose(); };
-  }, []);
+  }, [needed]);
   return { stage, fallback: () => setStage("flat") };
 }
 
-export default function Screening({record, history, grades, at, flip, onStudy}: Props) {
+export default function Screening({record, history, grades, at, flip, startWithFinish, onStudy}: Props) {
   const { t, bn, sound, toggleSound } = usePreferences();
   const { style: { theme } } = useDesk();
   const describe = useResult();
@@ -70,15 +74,23 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
   const [time, display] = useState(0);
   const [range, trim] = useState([0, history.length]);
   const [from, to] = range;
+  const finish = useMemo(() => findFinish(history.at(-1), record.ended), [history, record.ended]);
+  const [solving, solve] = useState(!!startWithFinish && !!finish);
+  const [needsStage, loadStage] = useState(!solving);
+  const [thinkTime, setThinkTime] = useState<0 | 5 | 10>(0);
+  const finishButton = useRef<HTMLButtonElement>(null);
+  const playButton = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const position = useRef(0);
-  const { stage, fallback } = useStage();
+  const { stage, fallback } = useStage(needsStage);
   const studio = typeof stage === "object" && camera !== "classic" ? stage : undefined;
   const loading = stage === "loading" && camera !== "classic";
   const blocked = busy || loading || failed;
   const full = useMemo(() => direct(history, grades), [history, grades]);
-  const reel = useMemo(() => !from && to === history.length ? full : direct(history, grades, from, to),
+  const plain = useMemo(() => !from && to === history.length ? full : direct(history, grades, from, to),
     [history, grades, full, from, to]);
+  const reel = useMemo(() => finish && plain.complete && thinkTime ? withQuestion(plain, thinkTime, speed) : plain,
+    [finish, plain, thinkTime, speed]);
   const effects = useMemo(() => soundTrack(reel, reverse), [reel, reverse]);
   const options = useMemo(() => full.shots.map(shot =>
     <option key={shot.ply} value={shot.ply}>{notationFor(shot)}</option>), [full]);
@@ -89,6 +101,7 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
   }), [record.white, record.black, bn, names, theme, reverse, camera, result?.score, result?.title, result?.description]);
   const frame = frameAt(reel, time);
   const subtitle = frame.intro ? t("Opening titles", "সূচনা") :
+      frame.question ? t("Mate in one", "এক চালে মাত") + " · " + frame.remaining + t("s", " সেকেন্ড") :
       frame.outro ? (result && reel.complete ? result.score + " · " + result.title : t("End of line", "লাইনের শেষ")) :
       notationFor(frame.shot) + " · " + shotText(frame.shot, bn);
   const stopped = time >= reel.duration;
@@ -113,11 +126,38 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
     const f = frameAt(reel, position.current);
     if (f.outro && !forward) return jump(after(f.shot));
     const i = f.intro ? (forward ? 0 : -1) : f.index + (forward ? Number(f.ply === f.shot.ply) : -1);
+    const cue = reel.question;
+    if (cue && (forward ? i === reel.shots.length - 1 && position.current < cue.start :
+      !f.question && !f.intro && f.index === reel.shots.length - 1)) return jump(cue.start);
     jump(i < 0 ? 0 : i >= reel.shots.length ? reel.duration : after(reel.shots[i]));
   }
   function cut(a: number, b: number) {
     jump(0);
+    if (b < history.length) setThinkTime(0);
     trim([a, b]);
+  }
+  function retime(next: number) {
+    const cue = reel.question;
+    if (cue && position.current >= cue.start) {
+      const elapsed = position.current - cue.start;
+      const offset = Math.min(elapsed, cue.span) * (next / speed) + Math.max(0, elapsed - cue.span);
+      display(position.current = Math.min(plain.duration + cue.seconds * next, cue.start + offset));
+    }
+    changeSpeed(next);
+  }
+  function returnToFilm(clip = false) {
+    if (clip) {
+      cut(history.length - 1, history.length);
+      setThinkTime(thinkTime || 5);
+      rotate(finish?.played.color === "b");
+    }
+    loadStage(true);
+    solve(false);
+    requestAnimationFrame(() => {
+      canvas.current?.closest("dialog")?.scrollTo(0, 0);
+      const target = clip && !playButton.current?.disabled ? playButton.current : finishButton.current;
+      target?.focus({ preventScroll: true });
+    });
   }
   function study() {
     onStudy(frameAt(reel, position.current).ply);
@@ -126,7 +166,7 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
   // Use absolute time for both preview and export. Repaints of a paused
   // preview only happen when a control changes. Hide/switch tabs to pause.
   useEffect(() => {
-    if (!canvas.current || blocked) return;
+    if (!canvas.current || blocked || solving) return;
     let id = 0, origin: number | undefined, last = -Infinity, shown = -Infinity;
     const base = position.current;
     const engine = sound && playing && soundContext();
@@ -168,10 +208,20 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
       document.removeEventListener("visibilitychange", hidden);
       foley?.stop();
     };
-  }, [studio, look, portrait, reel, speed, effects, playing, sound, blocked, playing ? null : time]);
+  }, [studio, look, portrait, reel, speed, effects, playing, sound, blocked, solving, playing ? null : time]);
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (solving) {
+        // Leave promotion to its own dialog. Escape on the puzzle returns to
+        // the paused cut instead of closing the entire editor and losing it.
+        if (e.key === "Escape" && !e.defaultPrevented && !e.repeat &&
+            (e.target as HTMLElement)?.closest("dialog") === canvas.current?.closest("dialog")) {
+          e.preventDefault();
+          returnToFilm();
+        }
+        return;
+      }
       if (blocked || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented ||
           (e.target as HTMLElement)?.closest("select,input,textarea,[contenteditable=true]")) return;
       switch (e.key) {
@@ -188,7 +238,9 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
     return () => window.removeEventListener("keydown", key);
   });
 
-  return <div className={"screening" + (portrait ? " portrait" : "")} data-stage={loading ? "loading" : studio ? "studio" : "classic"}>
+  return <div className={"screening" + (solving ? " solving" : portrait ? " portrait" : "")} data-stage={loading ? "loading" : studio ? "studio" : "classic"}>
+    {solving && finish && <FinishStudy finish={finish} back={() => returnToFilm()} makeClip={() => returnToFilm(true)}
+      study={() => onStudy(history.length - 1)}/>}
     <section className="screen-preview" aria-label={t("Film preview", "ভিডিও প্রিভিউ")}>
       <div className="screen-frame">
         <button type="button" tabIndex={-1} aria-hidden="true" className="screen-surface" onClick={toggle} disabled={blocked}>
@@ -207,14 +259,14 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
       <div className="screen-deck">
         <div className="screen-transport">
           <button type="button" disabled={blocked || time === 0} onClick={() => step(false)} aria-label={t("Previous move", "আগের চাল")}><StepBack size={18}/></button>
-          <button type="button" className="screen-play" disabled={blocked} onClick={toggle} aria-label={label} title={label + " (K)"}>
+          <button type="button" className="screen-play" ref={playButton} disabled={blocked} onClick={toggle} aria-label={label} title={label + " (K)"}>
             {playing ? <Pause fill="currentColor" size={18}/> : stopped ? <RotateCcw size={19}/> : <Play fill="currentColor" size={18}/>}
           </button>
           <button type="button" disabled={blocked || stopped} onClick={() => step(true)} aria-label={t("Next move", "পরের চাল")}><StepForward size={18}/></button>
         </div>
         <span className="screen-subtitle" aria-live={playing ? "off" : "polite"}>{subtitle}</span>
         <div className="screen-switches">
-          <select lang="en" aria-label={t("Film speed", "ভিডিওর গতি")} value={speed} disabled={busy} onChange={e => changeSpeed(+e.target.value)}>
+          <select lang="en" aria-label={t("Film speed", "ভিডিওর গতি")} value={speed} disabled={busy} onChange={e => retime(+e.target.value)}>
             {[.5, 1, 1.5, 2].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
           </select>
           <button type="button" onClick={toggleSound} disabled={busy} aria-pressed={sound} aria-label={t("Film sound", "ভিডিওর সাউন্ড")} title={t("Film sound", "ভিডিওর সাউন্ড")}>
@@ -222,10 +274,14 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
           </button>
         </div>
       </div>
-      <button type="button" className="screen-board" disabled={busy} onClick={study}>
-        {t("Study this position", "এই অবস্থান বিশ্লেষণ করুন")}
-        <span lang="en">{frame.ply ? notationFor(full.shots[frame.ply - 1]) : ""}<ArrowUpRight size={16}/></span>
-      </button>
+      <div className="screen-links">
+        {finish && <button type="button" className="screen-puzzle" disabled={busy} ref={finishButton}
+          onClick={() => { pause(); solve(true); }}><Puzzle size={17}/>{t("Find the finish", "শেষ চাল খুঁজুন")}</button>}
+        <button type="button" className="screen-board" disabled={busy} onClick={study}>
+          {t("Study this position", "এই অবস্থান বিশ্লেষণ করুন")}
+          <span lang="en">{frame.ply ? notationFor(full.shots[frame.ply - 1]) : ""}<ArrowUpRight size={16}/></span>
+        </button>
+      </div>
     </section>
     <section className="screen-edit" aria-label={t("Edit film", "ভিডিও সম্পাদনা")}>
       <fieldset disabled={busy}>
@@ -245,6 +301,21 @@ export default function Screening({record, history, grades, at, flip, onStudy}: 
             const ply = frame.intro && at > 0 && from === 0 && to === history.length ? at : frame.shot.ply;
             cut(ply - 1, ply);
           }}>{t("One move", "একটি চাল")}</button>
+        </div>}
+        {finish && plain.complete && <div className="cut-think">
+          <label className="cut-row">
+            <span><Timer size={16}/>{t("Thinking time", "ভাবার সময়")}</span>
+            <select value={thinkTime} onChange={e => {
+              const seconds = Number(e.target.value) as 0 | 5 | 10;
+              setThinkTime(seconds);
+              jump(seconds ? plain.shots.at(-1)!.start : 0);
+            }}>
+              <option value="0">{t("Off", "বন্ধ")}</option>
+              <option value="5">{t("5 seconds", "৫ সেকেন্ড")}</option>
+              <option value="10">{t("10 seconds", "১০ সেকেন্ড")}</option>
+            </select>
+          </label>
+          <p>{t("Add a countdown before checkmate in the preview and export.", "প্রিভিউ ও ভিডিওতে শেষ চালের আগে দর্শককে ভাবার সময় দিন।")}</p>
         </div>}
       </fieldset>
       <fieldset disabled={busy}>

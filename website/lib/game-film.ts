@@ -22,6 +22,7 @@ export type Reel = {
   end: number;
   duration: number;
   complete: boolean;
+  question?: { start: number; span: number; seconds: number };
 };
 
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -64,6 +65,21 @@ export function direct(history: Move[], grades: MoveGrade[] = [], from = 0, to =
   return { shots, final: men(history[to - 1].after), end: time, duration: time + 2.8, complete: to === history.length };
 }
 
+// Keep the thinking interval in real seconds at every film speed. Only the
+// last shot moves in time, so the first frame, cuts and ply indices survive.
+export function withQuestion(reel: Reel, seconds: 5 | 10, speed: number): Reel {
+  const last = reel.shots.at(-1)!;
+  if (reel.question || !reel.complete || !last.move.san.endsWith("#") || !Number.isFinite(speed) || speed <= 0 ||
+      (seconds !== 5 && seconds !== 10))
+    throw Error("A puzzle cut needs a final checkmate and a playback speed");
+  const span = seconds * speed;
+  const answer = { ...last, start: last.start + span, land: last.land + span };
+  return {
+    ...reel, question: { start: last.start, span, seconds },
+    shots: [...reel.shots.slice(0, -1), answer], end: reel.end + span, duration: reel.duration + span
+  };
+}
+
 export function frameAt(reel: Reel, time: number) {
   const t = Math.min(reel.duration, Math.max(0, time));
   const shots = reel.shots;
@@ -73,11 +89,17 @@ export function frameAt(reel: Reel, time: number) {
     if (shots[mid].start <= t) lo = mid;
     else hi = mid - 1;
   }
-  const shot = shots[lo], intro = t < shots[0].start, outro = t >= reel.end;
+  const cue = reel.question;
+  const question = !!cue && t >= cue.start && t < cue.start + cue.span;
+  if (question) lo = shots.length - 1;
+  const shot = shots[lo], intro = !question && t < shots[0].start, outro = t >= reel.end;
   const p = clamp((t - shot.start) / shot.span);
-  const beat = intro ? t / shots[0].start : outro ? (t - reel.end) / (reel.duration - reel.end) : p;
+  const beat = question ? (t - cue.start) / cue.span :
+    intro ? t / Math.min(shots[0].start, cue?.start ?? Infinity) :
+    outro ? (t - reel.end) / (reel.duration - reel.end) : p;
   const ply = shot.ply - Number(t < shot.land);
-  return { shot, intro, outro, p, beat, ply, index: lo };
+  const remaining = question ? Math.max(1, Math.ceil((1 - beat) * cue.seconds - 1e-8)) : 0;
+  return { shot, intro, outro, question, remaining, p, beat, ply, index: lo };
 }
 export type FilmFrame = ReturnType<typeof frameAt>;
 export type Pose = Omit<Man, "square"> & { x: number; z: number; y: number; size: number; tilt: number };
@@ -89,7 +111,7 @@ export function choreography(reel: Reel, frame: FilmFrame, reduced: boolean): Po
   const { move, cast, rook, taken } = shot;
   const p = reduced ? Number(ply === shot.ply) : frame.p;
   const actors: Pose[] = [];
-  const action = !intro && !outro;
+  const action = !intro && !outro && !frame.question;
   for (const piece of outro ? reel.final : cast) {
     const { type, color, square } = piece;
     const pos = point(square);
@@ -123,10 +145,16 @@ export function choreography(reel: Reel, frame: FilmFrame, reduced: boolean): Po
   return actors;
 }
 
-export type Effect = { time: number; kind: "open" | "slide" | "take" | "wood" | "check" | "crown"; pan: number };
+export type Effect = { time: number; kind: "open" | "slide" | "take" | "wood" | "check" | "crown" | "tick"; pan: number };
 export function soundTrack(reel: Reel, flip = false) {
   const list: Effect[] = [{ time: .03, kind: "open", pan: -.18 }];
-  for (const { move, start, span, taken, rook, check, land } of reel.shots) {
+  for (const shot of reel.shots) {
+    const { move, start, span, taken, rook, check, land } = shot;
+    if (reel.question && shot === reel.shots.at(-1)) {
+      const cue = reel.question;
+      for (let i = 0; i < cue.seconds; i++)
+        list.push({ time: cue.start + i * cue.span / cue.seconds, kind: "tick", pan: i % 2 ? .18 : -.18 });
+    }
     const pan = point(move.to).x * .19;
     list.push({ time: start + .10 * span, kind: "slide", pan: point(move.from).x * .19 });
     if (taken) list.push({ time: start + .37 * span, kind: "take", pan: point(taken).x * .19 });

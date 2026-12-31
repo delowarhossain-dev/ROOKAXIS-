@@ -153,7 +153,7 @@ export default function Desk(){
     else history.pushState({},"",url);
     window.scrollTo({top:0,behavior:"instant"});
   },[mode,number,cue,locked,blocked]);
-  const look=(game:RecordGame,at=game.moves.length,screening=false)=>{
+  const look=(game:RecordGame,at=game.moves.length,screening:ReviewState["screening"]=false)=>{
     if(locked)return;
     try {
       if(!Number.isInteger(at)||at<0||at>game.moves.length)throw Error("Invalid position");

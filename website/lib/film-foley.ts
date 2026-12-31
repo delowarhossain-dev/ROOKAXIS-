@@ -2,7 +2,7 @@ import type { Effect } from "./game-film";
 
 export const sampleRate = 48000;
 type Kind = Effect["kind"];
-const lengths = { open: .84, slide: .43, take: .34, wood: .28, check: .76, crown: .69 };
+const lengths = { open: .84, slide: .43, take: .34, wood: .28, check: .76, crown: .69, tick: .13 };
 const cache = new Map<Kind, Float32Array>();
 
 // Seeded, non-musical Foley. Damped modes approximate a hardwood impact.
@@ -22,6 +22,12 @@ export function sample(kind: Kind) {
     low += .026 * (white - low);
     mid += .23 * (white - mid);
     const wind = (low * .86 + (mid - low) * .094);
+    if (kind === "tick") {
+      // A felt-damped clock lever with a softer rebound.
+      const click = Math.exp(-t * 145) + .36 * Math.exp(-Math.abs(t - .022) * 265);
+      pcm[i] = Math.min(1, t * 1900) * click * (.29 * (mid - low) + .16 * Math.sin(2 * Math.PI * 1353 * t));
+      continue;
+    }
     if (kind === "open" || kind === "slide") {
       const swell = Math.sin(life * Math.PI) ** 2;
       pcm[i] = kind === "slide" ? wind * swell * .31 :
