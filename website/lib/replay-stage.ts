@@ -104,7 +104,16 @@ export async function createReplayStage(signal: AbortSignal) {
       for (const pose of choreography(reel, f, still)) place(pose);
       const base = flip ? 180 : 0;
       const close = shot.close && !outro && !still;
-      if (f.question) {
+      if (f.diagram) {
+        const center = point(f.diagram.king);
+        const zoom = still ? 0 : phase(beat, .32, .66);
+        const angle = still ? 0 : 3.2 * (1 - ease(beat) * 2);
+        // Lift into a near-plan view. Keep up to two full files between
+        // the checked king and each cropped edge during the push-in.
+        view(center.x * zoom * .79, .15, center.z * zoom * .79, base + angle,
+          77 + 6 * zoom, (vertical ? 23.9 : 19.2) * (1 - .43 * zoom),
+          vertical ? .5 : .678, vertical ? .593 : .503);
+      } else if (f.question) {
         const drift = still ? 0 : ease(beat) - .5;
         view(0, .33, 0, base + drift * 4, 74 + drift * 6, (vertical ? 24.25 : 19.3) - drift * .54,
           vertical ? .5 : .678, vertical ? .593 : .501);
@@ -131,7 +140,7 @@ export async function createReplayStage(signal: AbortSignal) {
         const dist = (vertical ? 23.8 : 18.8) + (outro && !still ? .68 * ease(beat) : 0);
         view(0, .39, flip ? -.31 : .31, base + drift, rise, dist, vertical ? .5 : .671, vertical ? .585 : .493);
       }
-      if (!intro && !f.question) {
+      if (!intro && !f.question && !f.diagram) {
         const impact = still ? +(f.ply === shot.ply) : phase(p, .32, .68);
         mark(0, shot.move.from, .32 * (1 - .65 * impact), 0xbff54b);
         mark(1, shot.move.to, .37 + .36 * impact, 0xbff54b);
@@ -149,5 +158,9 @@ export async function createReplayStage(signal: AbortSignal) {
     renderer.forceContextLoss();
     canvas.width = canvas.height = 1;
   };
-  return { draw, dispose };
+  function project(x: number, z: number) {
+    const p = new T.Vector3(x, .01, z).project(lens);
+    return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+  }
+  return { draw, dispose, project };
 }

@@ -116,6 +116,7 @@ test("resignation, including a zero-move game, keeps the result and a playable s
   await expect(screen(page)).toContainText("3D unavailable", {timeout:15000});
   await expect(screen(page).getByText("Find the finish")).toHaveCount(0);
   await expect(screen(page).getByLabel("Thinking time")).toHaveCount(0);
+  await expect(screen(page).locator(".cut-explain")).toHaveCount(0);
   await page.keyboard.press("End");
   await expect(screen(page).locator(".screen-subtitle")).toContainText("White wins");
   await page.keyboard.press("Escape");
@@ -270,6 +271,68 @@ test("Bengali underpromotion puzzle supports cancelled promotion, stalemate, ret
   await button(page,"ধাঁধার ভিডিও বানান").click();
   await expect(dialog.getByLabel("ভাবার সময়")).toHaveValue("5");
   await expect(dialog.locator(".screen-subtitle")).toHaveText("সূচনা");
+  await dialog.getByRole("button",{name:/মাতের ব্যাখ্যা/}).click();
+  await expect(dialog.locator(".screen-subtitle")).toHaveText("চেক · f8 → h7");
+  await expect(dialog.getByLabel("ভিডিও টাইমলাইন")).toHaveAttribute("aria-valuetext", /ঘোড়া f8/);
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".screen-subtitle")).toHaveText("পথ বন্ধ · h7");
+  expect(await dialog.evaluate(n => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("a double check clip steps through both checks and every exit, at all speeds", async ({page}) => {
+  test.setTimeout(50000);
+  const errors = errorsFor(page);
+  await fallback(page);
+  await observeTitles(page);
+  await page.goto("play/?mode=analysis&replay=duet");
+  const dialog = screen(page), frame = dialog.locator("canvas");
+  await expect(dialog).toContainText("3D unavailable",{timeout:15000});
+  const explain = dialog.getByRole("button",{name:/Explain mate/});
+  const timeline = dialog.getByLabel("Film timeline");
+  const next = dialog.getByRole("button",{name:"Next move",exact:true});
+  const prev = dialog.getByRole("button",{name:"Previous move",exact:true});
+  const speed = dialog.getByLabel("Film speed");
+  await expect(explain).toHaveAttribute("aria-pressed","false");
+  const base = Number(await timeline.getAttribute("max"));
+  await dialog.getByLabel("Thinking time").selectOption("10");
+  await explain.click();
+  await expect(explain).toHaveAttribute("aria-pressed","true");
+  const checks = /^ROOKAXIS WHY MATE\? Double check (Knight b3 → a1 Rook h1|Rook h1 → a1 Knight b3) → a1 29… Nb3# $/;
+  const exits = /^ROOKAXIS WHY MATE\? No escape Own pieces 2 Guarded 1 29… Nb3# $/;
+  for (const rate of [2, .5, 1.5, 1]) {
+    await speed.selectOption(String(rate));
+    await expect(frame).toHaveAttribute("data-caption",checks);
+    await expect(timeline).toHaveAttribute("aria-valuetext", /Knight b3/);
+    expect(Number(await timeline.getAttribute("max"))).toBeCloseTo(base + 16 * rate);
+    await next.click();
+    await expect(frame).toHaveAttribute("data-caption",exits);
+    await expect(timeline).toHaveAttribute("aria-valuetext", /Pawn a2 blocks the king.*Pawn b2 blocks the king.*b1 guarded by Rook h1/);
+    await button(page,"Flip film board").click();
+    await expect(dialog.locator(".screen-subtitle")).toHaveText("No escape · a1");
+    await next.click();
+    await expect(frame).toHaveAttribute("data-caption",/RESULT.*Black wins/);
+    await speed.selectOption(rate === 2 ? "0.5" : "2");
+    await expect(button(page,"Replay film")).toBeEnabled();
+    await expect(next).toBeDisabled();
+    await speed.selectOption(String(rate));
+    await prev.click();
+    await expect(frame).toHaveAttribute("data-caption",exits);
+    await prev.click();
+  }
+  await prev.click();
+  await expect(frame).toHaveAttribute("data-caption",/Nb3# Checkmate/);
+  await prev.click();
+  await expect(frame).toHaveAttribute("data-caption",/YOUR MOVE Black to move Mate in one 10/);
+  await expect(frame).not.toHaveAttribute("data-caption",/Nb3|Double check|WHY MATE/);
+  await next.click();
+  await next.click();
+  await expect(frame).toHaveAttribute("data-caption", checks);
+  await explain.click();
+  await expect(frame).toHaveAttribute("data-caption",/Nb3# Checkmate/);
+  expect(Number(await timeline.getAttribute("max"))).toBeCloseTo(base + 10);
+  await next.click();
+  await expect(frame).toHaveAttribute("data-caption",/RESULT.*Black wins/);
   expect(errors).toEqual([]);
 });
 
@@ -289,6 +352,9 @@ test("a puzzle clip conceals the answer, exports with a countdown and drops it a
   await expect(frame).toHaveAttribute("data-alpha","1");
   await dialog.getByRole("button",{name:"Next move",exact:true}).click();
   await expect(frame).toHaveAttribute("data-caption",/exd6# Checkmate/);
+  const diagram = dialog.getByRole("button",{name:/Explain mate/});
+  await diagram.click();
+  await expect(frame).toHaveAttribute("data-caption",/WHY MATE\? Check Rook a5 → h5/);
   await button(page,"Export video").click();
   const render = dialog.locator(".film-render");
   await expect(render).toContainText(/Render (?:MP4|WEBM)|lacks a compatible encoder/,{timeout:20000});
@@ -296,6 +362,24 @@ test("a puzzle clip conceals the answer, exports with a countdown and drops it a
     await render.locator("button.highlight").click();
     const link = render.locator("a[download]");
     await expect(link).toBeVisible({timeout:55000});
+    const exported = await link.evaluate(async (anchor: HTMLAnchorElement) => {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      const loaded = new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(Error("The exported file could not be opened"));
+      });
+      video.src = anchor.href;
+      await loaded;
+      const info = { seconds: video.duration, width: video.videoWidth, height: video.videoHeight };
+      video.removeAttribute("src");
+      video.load();
+      return info;
+    });
+    const duration = Number(await dialog.getByLabel("Film timeline").getAttribute("max")) / 2;
+    // A 5 s countdown, one move at 2x, a 6 s explanation and the titles.
+    expect(Math.abs(exported.seconds - duration)).toBeLessThan(.08);
+    expect([exported.width,exported.height]).toEqual(await button(page,"4:5").getAttribute("aria-pressed") === "true" ? [960,1200] : [1280,720]);
     const pending = page.waitForEvent("download");
     await link.click();
     const file = await pending;
@@ -306,10 +390,12 @@ test("a puzzle clip conceals the answer, exports with a countdown and drops it a
   } else await expect(render).toContainText("lacks a compatible encoder");
   await dialog.getByLabel("Last move").selectOption("1");
   await expect(think).toHaveCount(0);
+  await expect(diagram).toHaveCount(0);
   await expect(dialog.getByLabel("Film timeline")).toHaveValue("0");
   await expect(frame).toHaveAttribute("data-caption",/ROOKAXIS REPLAY/);
   await button(page,"Whole game").click();
   await expect(think).toHaveValue("0");
+  await expect(diagram).toHaveAttribute("aria-pressed","false");
   expect(errors).toEqual([]);
 });
 

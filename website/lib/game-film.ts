@@ -1,5 +1,6 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from "./chess";
 import type { MoveGrade } from "./review";
+import { mateNet } from "./finish";
 
 export type Man = { type: PieceSymbol; color: Color; square: Square };
 export type Shot = {
@@ -23,6 +24,7 @@ export type Reel = {
   duration: number;
   complete: boolean;
   question?: { start: number; span: number; seconds: number };
+  diagram?: { span: number; net: ReturnType<typeof mateNet> };
 };
 
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -69,7 +71,7 @@ export function direct(history: Move[], grades: MoveGrade[] = [], from = 0, to =
 // last shot moves in time, so the first frame, cuts and ply indices survive.
 export function withQuestion(reel: Reel, seconds: 5 | 10, speed: number): Reel {
   const last = reel.shots.at(-1)!;
-  if (reel.question || !reel.complete || !last.move.san.endsWith("#") || !Number.isFinite(speed) || speed <= 0 ||
+  if (reel.question || reel.diagram || !reel.complete || !last.move.san.endsWith("#") || !Number.isFinite(speed) || speed <= 0 ||
       (seconds !== 5 && seconds !== 10))
     throw Error("A puzzle cut needs a final checkmate and a playback speed");
   const span = seconds * speed;
@@ -78,6 +80,30 @@ export function withQuestion(reel: Reel, seconds: 5 | 10, speed: number): Reel {
     ...reel, question: { start: last.start, span, seconds },
     shots: [...reel.shots.slice(0, -1), answer], end: reel.end + span, duration: reel.duration + span
   };
+}
+
+// The analysis plate sits between the last move and the score. Keep the
+// thinking time and explanation readable at every move playback speed.
+export const diagramSeconds = 6;
+export const checkHold = .33;
+export const exitHold = .91;
+export function withExplanation(reel: Reel, speed: number): Reel {
+  const move = reel.shots.at(-1)!.move;
+  const game = new Chess(move.after);
+  if (!reel.complete || reel.diagram || !game.isCheckmate() || !Number.isFinite(speed) || speed <= 0)
+    throw Error("A diagram needs a completed checkmate");
+  const span = diagramSeconds * speed;
+  return { ...reel, diagram: { span, net: mateNet(game) }, duration: reel.duration + span };
+}
+
+export const diagramTurn = .42;
+export const exitBeat = (index: number) => .49 + .039 * index;
+
+export function retimeFilm(reel: Reel, time: number, speed: number, next: number) {
+  const elapsed = (start: number, span: number) => Math.min(Math.max(time - start, 0), span);
+  const locked = (reel.question ? elapsed(reel.question.start, reel.question.span) : 0) +
+    (reel.diagram ? elapsed(reel.end, reel.diagram.span) : 0);
+  return time + locked * (next / speed - 1);
 }
 
 export function frameAt(reel: Reel, time: number) {
@@ -94,12 +120,15 @@ export function frameAt(reel: Reel, time: number) {
   if (question) lo = shots.length - 1;
   const shot = shots[lo], intro = !question && t < shots[0].start, outro = t >= reel.end;
   const p = clamp((t - shot.start) / shot.span);
+  const resultAt = reel.end + (reel.diagram?.span ?? 0);
+  const diagram = reel.diagram && outro && t < resultAt ? reel.diagram.net : undefined;
   const beat = question ? (t - cue.start) / cue.span :
     intro ? t / Math.min(shots[0].start, cue?.start ?? Infinity) :
-    outro ? (t - reel.end) / (reel.duration - reel.end) : p;
+    diagram ? (t - reel.end) / reel.diagram!.span :
+    outro ? (t - resultAt) / (reel.duration - resultAt) : p;
   const ply = shot.ply - Number(t < shot.land);
   const remaining = question ? Math.max(1, Math.ceil((1 - beat) * cue.seconds - 1e-8)) : 0;
-  return { shot, intro, outro, question, remaining, p, beat, ply, index: lo };
+  return { shot, intro, outro, question, diagram, remaining, p, beat, ply, index: lo };
 }
 export type FilmFrame = ReturnType<typeof frameAt>;
 export type Pose = Omit<Man, "square"> & { x: number; z: number; y: number; size: number; tilt: number };
@@ -163,5 +192,16 @@ export function soundTrack(reel: Reel, flip = false) {
     if (check) list.push({ time: land + .08, kind: "check", pan: point(check).x * .19 });
   }
   list.push({ time: reel.end, kind: "open", pan: .14 });
+  if (reel.diagram) {
+    const { net, span } = reel.diagram;
+    net.checks.forEach((square, i) => list.push({
+      time: reel.end + span * (.06 + .11 * i), kind: "check", pan: point(square).x * .19
+    }));
+    list.push({ time: reel.end + span * diagramTurn, kind: "slide", pan: point(net.king).x * .19 });
+    net.exits.forEach(({square}, i) => list.push({
+      time: reel.end + span * exitBeat(i), kind: "tick", pan: point(square).x * .19
+    }));
+    list.push({ time: reel.end + span, kind: "open", pan: .14 });
+  }
   return flip ? list.map(hit => ({ ...hit, pan: -hit.pan })) : list;
 }

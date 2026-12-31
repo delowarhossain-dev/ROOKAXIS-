@@ -1,5 +1,6 @@
 import { shapes } from "../components/ChessPieceSvg";
-import { choreography, clamp, frameAt, phase, point, type FilmFrame, type Reel, type Shot } from "./game-film";
+import { choreography, clamp, diagramTurn, frameAt, phase, point, type FilmFrame, type Reel, type Shot } from "./game-film";
+import { blockInk, checkInk, guardInk, traceMate } from "./film-diagram";
 import type { createReplayStage } from "./replay-stage";
 import type { palettes } from "./studio-set";
 import { qualityNames, qualitySymbols } from "./review";
@@ -38,7 +39,7 @@ function flat(ctx: Surface, width: number, height: number, reel: Reel, frame: Fi
     ctx.fillStyle = (i + Math.floor(i / 8)) % 2 ? "#637462" : "#d2d2b7";
     ctx.fillRect(i % 8 - 4, Math.floor(i / 8) - 4, 1.003, 1.003);
   }
-  if (!intro && !frame.question) {
+  if (!intro && !frame.question && !frame.diagram) {
     for (const square of [shot.move.from, shot.move.to, shot.check]) {
       if (!square || (square === shot.check && ply < shot.ply)) continue;
       const pos = point(square);
@@ -68,11 +69,35 @@ function flat(ctx: Surface, width: number, height: number, reel: Reel, frame: Fi
     ctx.restore();
   }
   ctx.restore();
+  if (frame.diagram) traceMate(ctx, frame, reel, look.still, (file, rank) =>
+    ({ x: x + sign * file * side / 8, y: y + sign * rank * side / 8 }));
+}
+
+const pieces = { k: ["King", "রাজা"], q: ["Queen", "মন্ত্রী"], p: ["Pawn", "বোড়ে"], b: ["Bishop", "হাতি"], r: ["Rook", "নৌকা"], n: ["Knight", "ঘোড়া"] };
+function occupant(reel: Reel, square: string, bn: boolean) {
+  const man = reel.final.find(piece => piece.square === square);
+  return man ? pieces[man.type][Number(bn)] + " " + square : square;
+}
+
+// The canvas is decorative to screen readers. Describe the same stage of
+// the explanation on the seek control, without revealing a future frame.
+export function describeDiagram(reel: Reel, frame: FilmFrame, bn: boolean) {
+  const { diagram } = frame;
+  if (!diagram) return "";
+  const name = (square: string) => occupant(reel, square, bn);
+  if (frame.beat < diagramTurn) {
+    const attackers = diagram.checks.map(name).join(bn ? " ও " : " and ");
+    return bn ? diagram.king + " ঘরে চেক দিচ্ছে " + attackers : attackers + " checking " + diagram.king;
+  }
+  return diagram.exits.map(({square, blocked, guards}) => {
+    if (blocked) return bn ? name(square) + " পথ আটকে রেখেছে" : name(square) + " blocks the king";
+    const defenders = guards.map(name).join(", ");
+    return bn ? square + " পাহারা দিচ্ছে " + defenders : square + " guarded by " + defenders;
+  }).join(bn ? "। " : ". ");
 }
 
 export function shotText(shot: Shot, bn: boolean) {
   const { move, rook, check, taken } = shot;
-  const pieces = { k: ["King", "রাজা"], q: ["Queen", "মন্ত্রী"], p: ["Pawn", "বোড়ে"], b: ["Bishop", "হাতি"], r: ["Rook", "নৌকা"], n: ["Knight", "ঘোড়া"] };
   return (move.san.endsWith("#") ? ["Checkmate", "কিস্তিমাত"] :
     move.promotion ? ["Promotion", "প্রমোশন"] : move.isEnPassant() ? ["En passant", "এন পাসাঁ"] :
     rook ? ["Castling", "ক্যাসলিং"] : check ? ["Check", "কিস্তি"] : taken ? ["Capture", "ঘুঁটি ধরা"] :
@@ -109,7 +134,7 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     const { width, height } = canvas;
     const portrait = height > width, W = portrait ? 960 : 1600, H = portrait ? 1200 : 900;
     const frame = frameAt(reel, time);
-    const { shot, beat, intro, outro, question, remaining, p } = frame;
+    const { shot, beat, intro, outro, question, diagram, remaining, p } = frame;
     const { move, grade } = shot;
     const t = (en: string, bengali: string) => bn ? bengali : en;
     const name = (white: boolean) => {
@@ -140,9 +165,16 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     }
     if (!stage) flat(c, W, H, reel, frame, look);
     // A puzzle needs all 64 squares at full contrast, including the far rank.
+    if (stage && diagram) {
+      const lens = stage;
+      traceMate(c, frame, reel, still, (x, z) => {
+        const pos = lens.project(x, z);
+        return { x: pos.x * W, y: pos.y * H };
+      });
+    }
     if (stage && !question) {
       const veil = c.createLinearGradient(0, 0, portrait ? 0 : W, portrait ? H : 0);
-      veil.addColorStop(0, ink); veil.addColorStop(portrait ? .12 : .17, "#090b09f5");
+      veil.addColorStop(0, ink); veil.addColorStop(portrait ? (diagram ? .216 : .12) : (diagram ? .305 : .17), "#090b09f5");
       veil.addColorStop(portrait ? .27 : .34, "#090b0977"); veil.addColorStop(portrait ? .36 : .53, "#090b0900");
       c.fillStyle = veil; c.fillRect(0, 0, W, H);
     }
@@ -185,14 +217,42 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     c.beginPath(); c.arc(left + 6, top - 7, 6.2, 0, 2 * Math.PI); c.fill();
     text("ROOKAXIS", left + 27, top, portrait ? 24 : 21, ivory, "mono", 234);
     const replay = t("REPLAY", "পুনরায় দেখুন");
-    const status = question ? t("YOUR MOVE", "আপনার চাল") : intro ? (reel.question ? t("PUZZLE","ধাঁধা") : replay) : outro ? (look.result && reel.complete ? t("RESULT", "ফলাফল") : replay) :
+    const status = diagram ? t("WHY MATE?", "কেন মাত?") : question ? t("YOUR MOVE", "আপনার চাল") : intro ? (reel.question ? t("PUZZLE","ধাঁধা") : replay) : outro ? (look.result && reel.complete ? t("RESULT", "ফলাফল") : replay) :
       pad(frame.index + 1) + "   /   " + pad(reel.shots.length);
     text(status, right, top, portrait ? 25 : 21, ivory, "mono", 330, "right");
-    const appear = still || question ? 1 : intro ? .92 + .08 * phase(beat, 0, .25) : .33 + .67 * phase(beat, 0, outro ? .27 : .18);
+    const appear = still || question ? 1 : diagram ? .45 + .55 * phase(beat, 0, .08) :
+      intro ? .92 + .08 * phase(beat, 0, .25) : .33 + .67 * phase(beat, 0, outro ? .27 : .18);
     const offset = (1 - appear) * 46;
     c.save(); c.globalAlpha = appear;
     c.translate(0, offset);
-    if (question) {
+    if (diagram) {
+      const second = beat >= diagramTurn;
+      const attacks = diagram.checks.length > 1 ? t("Double check", "জোড়া চেক") : t("Check", "চেক");
+      const title = second ? t("No escape", "পথ বন্ধ") : attacks;
+      if (!still) c.globalAlpha *= .26 + .74 * phase(Math.abs(beat - diagramTurn), .002, .052);
+      text(title, left, portrait ? 201 : 352, portrait ? 77 : 102, ivory, "display", portrait ? 418 : 465);
+      if (second) {
+        const counts = [diagram.exits.filter(e => e.blocked).length, diagram.exits.filter(e => !e.blocked).length];
+        const rows = [t("Own pieces", "নিজের ঘুঁটি"), t("Guarded", "প্রহরায়")];
+        rows.forEach((row, i) => {
+          const color = i ? guardInk : blockInk;
+          const x = portrait ? W * .54 : left, y = (portrait ? 150 : 459) + i * (portrait ? 67 : 75);
+          c.beginPath(); c.arc(x + 17, y - 11, 16, 0, Math.PI * 2);
+          c.strokeStyle = color; c.lineWidth = 2.5; c.stroke();
+          line(x + 9, y - 11, x + 25, y - 11, color, 3.5);
+          if (i) line(x + 17, y - 19, x + 17, y - 3, color, 3.5);
+          text(row, x + 52, y, 37, color, "display", 248);
+          text(String(counts[i]), x + 370, y, 37, ivory, "mono", 47, "right");
+        });
+      } else {
+        diagram.checks.forEach((square, i) => {
+          if (!still && i) c.globalAlpha *= phase(beat, .1, .17);
+          text(occupant(reel, square, bn) + " → " + diagram.king, portrait ? right : left,
+            (portrait ? 184 - 33 * (diagram.checks.length - 1) : 475) + i * (portrait ? 66 : 74),
+            portrait ? 37 : 45, i ? guardInk : checkInk, "mono", portrait ? 383 : 458, portrait ? "right" : "left");
+        });
+      }
+    } else if (question) {
       const side = move.color === "w" ? t("White to move", "সাদার চাল") : t("Black to move", "কালোর চাল");
       const cyan = "#97eff1";
       text(side, left, portrait ? 151 : 272, portrait ? 37 : 42, cyan, "serif", portrait ? 545 : 440);
@@ -240,7 +300,8 @@ export function compositor(canvas: HTMLCanvasElement, studio: Studio | undefined
     }
     c.restore();
     const bottom = H - (portrait ? 43 : 36);
-    const label = question ? t("MOVE ", "চাল ") + shot.number :
+    const label = diagram ? shot.number + (move.color === "b" ? "… " : ". ") + move.san :
+      question ? t("MOVE ", "চাল ") + shot.number :
       intro ? pad(reel.shots.length) + "   /   " + t("HALF-MOVES", "অর্ধচাল") :
       outro ? (reel.complete ? t("FINAL POSITION", "শেষ অবস্থান") : t("EXCERPT", "নির্বাচিত অংশ")) :
       shot.move.from + "   →   " + shot.move.to;

@@ -99,6 +99,15 @@
 .cut-think label { font-size:13px; color:#c6f1ef; }
 .cut-think p { margin-top:6px; }
 .cut-think select { padding-inline:6px; }
+.cut-explain {
+  display:flex; align-items:center; gap:9px; width:100%; min-height:44px; margin-top:10px;
+  padding:8px 11px; font-size:13px; border-radius:6px; border:1px solid #41453c;
+  background:#1e211c; color:#e0e5dc;
+}
+.cut-explain span { margin-left:auto; font:500 12px/1.5 var(--mono); color:var(--cut-gray); }
+.cut-explain[aria-pressed=true] { background:#193031; border-color:#68b5b2; color:#acf2ed; }
+.cut-explain[aria-pressed=true] span { color:inherit; }
+.cut-explain[aria-pressed=true]::after { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
 .screening.solving > :is(.screen-edit,.screen-preview) { display:none; }
 .modal.film-modal:has(.screening.solving) { width:min(992px,calc(100vw - 38px)); }
 .screening.solving { grid-template-columns:minmax(0,1fr) minmax(304px,36%); --cyan:#a6eeeb; }
@@ -138,7 +147,7 @@
 @media (hover:hover) {
   .screen-puzzle:enabled:hover,.finish-map button[aria-pressed=false]:hover { background:#254545; border-color:#71aeab; }
   .finish-toolbar button:hover { color:var(--acid); }
-  .screening-link:hover:enabled,.screen-deck button:enabled:hover:not(.screen-play),.cut-duo button:enabled:hover,.cut-camera button:enabled:hover {
+  .cut-explain:enabled:hover,.screening-link:hover:enabled,.screen-deck button:enabled:hover:not(.screen-play),.cut-duo button:enabled:hover,.cut-camera button:enabled:hover {
     color:var(--white); border-color:#93ad71; background:#323b29;
   }
   .cut-text:enabled:hover,.screen-board:enabled:hover { text-decoration:underline; text-underline-offset:3px; }

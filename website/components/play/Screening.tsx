@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, FlipHorizontal2, Pause, Play, Puzzle, RectangleHorizontal, RectangleVertical,
+  ArrowUpRight, FlipHorizontal2, Focus, Pause, Play, Puzzle, RectangleHorizontal, RectangleVertical,
   RotateCcw, Scissors, StepBack, StepForward, Timer, Volume2, VolumeX
 } from "lucide-react";
 import type { Move } from "@/lib/chess";
@@ -9,8 +9,11 @@ import type { RecordGame } from "@/lib/match";
 import type { MoveGrade } from "@/lib/review";
 import { enableSound, soundContext } from "@/lib/audio";
 import { liveFoley } from "@/lib/film-foley";
-import { compositor, filmFonts, shotText, type Look } from "@/lib/film-art";
-import { direct, frameAt, notationFor, soundTrack, withQuestion, type Shot } from "@/lib/game-film";
+import { compositor, describeDiagram, filmFonts, shotText, type Look } from "@/lib/film-art";
+import {
+  checkHold, diagramSeconds, diagramTurn, direct, exitHold, frameAt, notationFor, retimeFilm,
+  soundTrack, withExplanation, withQuestion, type Shot
+} from "@/lib/game-film";
 import { findFinish } from "@/lib/finish";
 import type { createReplayStage } from "@/lib/replay-stage";
 import { usePreferences } from "../Preferences";
@@ -32,6 +35,9 @@ type Props = {
 type Camera = "cinema" | "fixed" | "classic";
 const stamp = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 const after = (shot: Shot) => shot.start + shot.span * .88;
+// Scaling the fixed-duration inserts can leave a rounding difference of a
+// few ulps at the last frame. It still needs to behave as a finished film.
+const atEnd = (position: number, reel: { duration: number }) => position >= reel.duration - 1e-8;
 
 function useStage(needed: boolean) {
   const [stage, setStage] = useState<Studio | "loading" | "flat">("loading");
@@ -78,6 +84,7 @@ export default function Screening({record, history, grades, at, flip, startWithF
   const [solving, solve] = useState(!!startWithFinish && !!finish);
   const [needsStage, loadStage] = useState(!solving);
   const [thinkTime, setThinkTime] = useState<0 | 5 | 10>(0);
+  const [explain, setExplain] = useState(false);
   const finishButton = useRef<HTMLButtonElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -89,8 +96,11 @@ export default function Screening({record, history, grades, at, flip, startWithF
   const full = useMemo(() => direct(history, grades), [history, grades]);
   const plain = useMemo(() => !from && to === history.length ? full : direct(history, grades, from, to),
     [history, grades, full, from, to]);
-  const reel = useMemo(() => finish && plain.complete && thinkTime ? withQuestion(plain, thinkTime, speed) : plain,
-    [finish, plain, thinkTime, speed]);
+  const reel = useMemo(() => {
+    if (!finish || !plain.complete) return plain;
+    const clip = thinkTime ? withQuestion(plain, thinkTime, speed) : plain;
+    return explain ? withExplanation(clip, speed) : clip;
+  }, [finish, plain, thinkTime, speed, explain]);
   const effects = useMemo(() => soundTrack(reel, reverse), [reel, reverse]);
   const options = useMemo(() => full.shots.map(shot =>
     <option key={shot.ply} value={shot.ply}>{notationFor(shot)}</option>), [full]);
@@ -102,9 +112,14 @@ export default function Screening({record, history, grades, at, flip, startWithF
   const frame = frameAt(reel, time);
   const subtitle = frame.intro ? t("Opening titles", "সূচনা") :
       frame.question ? t("Mate in one", "এক চালে মাত") + " · " + frame.remaining + t("s", " সেকেন্ড") :
+      frame.diagram ? frame.beat < diagramTurn ?
+        (frame.diagram.checks.length > 1 ? t("Double check", "জোড়া চেক") : t("Check", "চেক")) +
+          " · " + frame.diagram.checks.join(" + ") + " → " + frame.diagram.king :
+        t("No escape", "পথ বন্ধ") + " · " + frame.diagram.king :
       frame.outro ? (result && reel.complete ? result.score + " · " + result.title : t("End of line", "লাইনের শেষ")) :
       notationFor(frame.shot) + " · " + shotText(frame.shot, bn);
-  const stopped = time >= reel.duration;
+  const detail = describeDiagram(reel, frame, bn);
+  const stopped = atEnd(time, reel);
   const label = playing ? t("Pause film", "ভিডিও থামান") : stopped ? t("Replay film", "আবার দেখুন") : t("Play film", "ভিডিও চালান");
 
   function pause() {
@@ -115,7 +130,7 @@ export default function Screening({record, history, grades, at, flip, startWithF
     if (blocked) return;
     if (playing) { pause(); return; }
     if (sound) void enableSound();
-    if (position.current >= reel.duration) display(position.current = 0);
+    if (atEnd(position.current, reel)) display(position.current = 0);
     play(true);
   }
   function jump(seconds: number) {
@@ -124,6 +139,17 @@ export default function Screening({record, history, grades, at, flip, startWithF
   }
   function step(forward: boolean) {
     const f = frameAt(reel, position.current);
+    // Stop on the two resolved diagrams, never in the middle of a trace.
+    if (reel.diagram) {
+      const check = reel.end + checkHold * reel.diagram.span;
+      const exits = reel.end + exitHold * reel.diagram.span;
+      if (f.diagram) {
+        if (forward) return jump(f.beat < diagramTurn ? exits : reel.duration);
+        return jump(f.beat < diagramTurn ? after(f.shot) : check);
+      }
+      if (f.outro && !forward) return jump(exits);
+      if (forward && f.ply === history.length) return jump(check);
+    }
     if (f.outro && !forward) return jump(after(f.shot));
     const i = f.intro ? (forward ? 0 : -1) : f.index + (forward ? Number(f.ply === f.shot.ply) : -1);
     const cue = reel.question;
@@ -133,16 +159,11 @@ export default function Screening({record, history, grades, at, flip, startWithF
   }
   function cut(a: number, b: number) {
     jump(0);
-    if (b < history.length) setThinkTime(0);
+    if (b < history.length) { setThinkTime(0); setExplain(false); }
     trim([a, b]);
   }
   function retime(next: number) {
-    const cue = reel.question;
-    if (cue && position.current >= cue.start) {
-      const elapsed = position.current - cue.start;
-      const offset = Math.min(elapsed, cue.span) * (next / speed) + Math.max(0, elapsed - cue.span);
-      display(position.current = Math.min(plain.duration + cue.seconds * next, cue.start + offset));
-    }
+    display(position.current = retimeFilm(reel, position.current, speed, next));
     changeSpeed(next);
   }
   function returnToFilm(clip = false) {
@@ -252,7 +273,7 @@ export default function Screening({record, history, grades, at, flip, startWithF
       <div className="screen-timing">
         <span lang="en">{stamp(time / speed)}</span>
         <input type="range" aria-label={t("Film timeline", "ভিডিও টাইমলাইন")} min={0} max={reel.duration} value={time} step="any"
-          aria-valuetext={stamp(time / speed) + " · " + subtitle} disabled={blocked}
+          aria-valuetext={stamp(time / speed) + " · " + subtitle + (detail ? ". " + detail : "")} disabled={blocked}
           onChange={e => jump(+e.target.value)}/>
         <span lang="en">{stamp(reel.duration / speed)}</span>
       </div>
@@ -316,6 +337,15 @@ export default function Screening({record, history, grades, at, flip, startWithF
             </select>
           </label>
           <p>{t("Add a countdown before checkmate in the preview and export.", "প্রিভিউ ও ভিডিওতে শেষ চালের আগে দর্শককে ভাবার সময় দিন।")}</p>
+          <button type="button" className="cut-explain" aria-pressed={explain} disabled={blocked}
+            onClick={() => {
+              setExplain(!explain);
+              jump(explain ? after(reel.shots.at(-1)!) : reel.end + checkHold * diagramSeconds * speed);
+              canvas.current?.closest("dialog")?.scrollTo(0, 0);
+            }}>
+            <Focus size={17}/>{t("Explain mate", "মাতের ব্যাখ্যা")}<span>{t("+6s", "+৬ সে")}</span>
+          </button>
+          {explain && <p>{t("The video shows who gives check and why the king has no escape.", "ভিডিওতে দেখুন কে চেক দিচ্ছে আর রাজার সব পথ কীভাবে বন্ধ হয়েছে।")}</p>}
         </div>}
       </fieldset>
       <fieldset disabled={busy}>

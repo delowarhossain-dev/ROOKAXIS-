@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Chess, DEFAULT_POSITION, replay, verdict, type Move } from "../../lib/chess";
 import { filmLessons, lessonRecord } from "../../lib/film-lessons";
-import { choreography, direct, frameAt, notationFor, point, soundTrack, withQuestion, type Reel } from "../../lib/game-film";
+import {
+  checkHold, choreography, direct, exitHold, frameAt, notationFor, point, retimeFilm,
+  soundTrack, withExplanation, withQuestion, type Reel
+} from "../../lib/game-film";
 import { findFinish, tryFinish } from "../../lib/finish";
 import { mixTrack, sample, sampleRate } from "../../lib/film-foley";
 import { gradeMove } from "../../lib/review";
@@ -188,6 +191,71 @@ test("puzzle edits pause on the exact pre-mate board at every speed, with one ti
   assert.throws(() => withQuestion(direct(moves, [], 0, 3), 10, 1));
   assert.throws(() => withQuestion(direct(moves.slice(0, 3)), 5, 1));
   assert.throws(() => withQuestion(direct(moves), 10, 0));
+});
+
+test("a final diagram preserves the mating position, checker paths and score at every speed", () => {
+  for (const lesson of filmLessons) {
+    const game = lessonRecord(lesson);
+    const moves = replay(game.start, game.moves).history({ verbose: true });
+    const plain = direct(moves);
+    for (const speed of [.5, 1, 1.5, 2]) {
+      const reel = withExplanation(plain, speed);
+      assert.equal(plain.diagram, undefined);
+      assert.equal(reel.end, plain.end);
+      assert.ok(Math.abs((reel.duration - plain.duration) / speed - 6) < 1e-8);
+      const { net, span } = reel.diagram!;
+      assert.equal(frameAt(reel, reel.end - .001).diagram, undefined);
+      for (const fraction of [0, checkHold, exitHold, .999]) {
+        const time = reel.end + span * fraction;
+        const frame = frameAt(reel, time);
+        assert.equal(frame.ply, moves.length);
+        assert.equal(frame.diagram, net);
+        for (const fixed of [true, false]) assert.deepEqual(positions(reel, time, fixed), expected(moves.at(-1)!.after));
+      }
+      const score = frameAt(reel, reel.end + span);
+      assert.equal(score.diagram, undefined);
+      assert.equal(score.beat, 0);
+      assert.ok(score.outro);
+      const sounds = soundTrack(reel).filter(effect => effect.time >= reel.end);
+      assert.equal(sounds.filter(hit => hit.kind === "check").length, net.checks.length);
+      assert.equal(sounds.filter(hit => hit.kind === "tick").length, net.exits.length);
+      assert.deepEqual(sounds, [...sounds].sort((a,b) => a.time - b.time));
+      if (lesson.slug === "duet") {
+        assert.deepEqual(net.checks.slice().sort(), ["b3", "h1"]);
+        assert.deepEqual(net.exits.filter(e => e.blocked).map(e => e.square), ["a2", "b2"]);
+        assert.deepEqual(net.exits.find(e => e.square === "b1")?.guards, ["h1"]);
+      }
+    }
+  }
+  const moves = line("f3 e5 g4 Qh4#");
+  assert.throws(() => withExplanation(direct(moves, [], 0, 3), 1));
+  assert.throws(() => withExplanation(direct(moves.slice(0, 3)), 1));
+  for (const invalid of [0, Infinity, -1, NaN]) assert.throws(() => withExplanation(direct(moves), invalid));
+  const once = withExplanation(direct(moves), 1);
+  assert.throws(() => withExplanation(once, 1));
+  assert.throws(() => withQuestion(once, 10, 1));
+});
+
+test("changing speed keeps countdown, answer, explanation and result on the same frame", () => {
+  const plain = direct(line("f3 e5 g4 Qh4#"));
+  for (const countdown of [false, true]) for (const explain of [false, true]) {
+    const edit = (speed: number) => {
+      const reel = countdown ? withQuestion(plain, 10, speed) : plain;
+      return explain ? withExplanation(reel, speed) : reel;
+    };
+    for (const speed of [.5, 1, 1.5, 2]) for (const next of [.5, 1, 1.5, 2]) {
+      const a = edit(speed), b = edit(next);
+      for (const time of [0, 3, a.shots.at(-1)!.land + .17, a.duration - 1.7, a.duration,
+          ...(a.question ? [a.question.start + 3.05 * speed] : []),
+          ...(a.diagram ? [a.end + 1.8 * speed, a.end + 4.85 * speed] : [])]) {
+        const frame = frameAt(a, time), after = frameAt(b, retimeFilm(a, time, speed, next));
+        assert.equal(after.ply, frame.ply);
+        assert.equal(after.remaining, frame.remaining);
+        assert.deepEqual(after.diagram, frame.diagram);
+        assert.ok(Math.abs(after.beat - frame.beat) < 1e-8);
+      }
+    }
+  }
 });
 
 test("en passant removes the passed pawn and capture-promotions replace both actors", () => {
