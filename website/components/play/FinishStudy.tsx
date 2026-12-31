@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Box, Clapperboard, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Box, Clapperboard, Lightbulb, RotateCcw, Undo2 } from "lucide-react";
 import { soundFor, type Square, type Turn } from "@/lib/chess";
 import { tryFinish, type Finish, type FinishAttempt } from "@/lib/finish";
 import Board from "../Board";
@@ -12,14 +12,22 @@ type Props = {
   back: () => void;
   makeClip: () => void;
   study: () => void;
+  practice?: {
+    heading: React.ReactNode;
+    grade: (clean: boolean) => void;
+    next: () => void;
+    last: boolean;
+  };
 };
 
-export default function FinishStudy({ finish, back, makeClip, study }: Props) {
+export default function FinishStudy({ finish, back, makeClip, study, practice }: Props) {
   const { t, cue } = usePreferences();
-  const { style } = useDesk();
+  const { style, toggle3d } = useDesk();
   const title = useId();
   const position = useRef<HTMLDivElement>(null);
-  const [studio, setStudio] = useState(false);
+  const [preview3d, setPreview3d] = useState(false);
+  const studio = practice ? style.show3d : preview3d;
+  const graded = useRef(false);
   const [attempt, setAttempt] = useState<FinishAttempt>();
   const [help, setHelp] = useState<"hint" | "answer">();
   const [reply, showReply] = useState(false);
@@ -40,7 +48,9 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
     attempt.end ? t("Draw", "ড্র") : attempt.check ? t("Check, but no mate", "চেক হয়েছে, মাত হয়নি") : t("No check", "চেক হয়নি");
 
   function focusPuzzle() {
-    position.current?.closest("dialog")?.scrollTo(0, 0);
+    const dialog = position.current?.closest("dialog");
+    if (dialog) dialog.scrollTo(0, 0);
+    else position.current?.closest(".finish-stage")?.scrollIntoView({ block: "nearest" });
     position.current?.focus({ preventScroll: true });
   }
   useEffect(() => {
@@ -48,9 +58,15 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
     return () => cancelAnimationFrame(id);
   }, []);
 
+  function grade(clean: boolean) {
+    if (!practice || graded.current) return;
+    graded.current = true;
+    practice.grade(clean);
+  }
   function play(uci: string, reveal = false) {
     const next = tryFinish(finish, uci);
     if (!next || attempt) return;
+    grade(next.mate && !reveal && !help && !retried);
     if (reveal) setHelp("answer");
     setAttempt(next);
     cue(next.mate && !reveal ? "success" : soundFor(next.move));
@@ -67,8 +83,8 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
   return <>
     <section className="finish-stage" aria-label={t("Find the finish", "শেষ চাল খুঁজুন")}>
       <div className="finish-toolbar">
-        <button type="button" onClick={back}><ArrowLeft size={16}/>{t("Back to film", "ভিডিওতে ফিরুন")}</button>
-        <button type="button" aria-pressed={studio} onClick={() => setStudio(!studio)}>
+        <button type="button" onClick={back}><ArrowLeft size={16}/>{practice ? t("My finishes", "নিজের খেলার মাত") : t("Back to film", "ভিডিওতে ফিরুন")}</button>
+        <button type="button" aria-pressed={studio} onClick={() => practice ? toggle3d() : setPreview3d(!studio)}>
           <Box size={16}/>{t("Studio 3D", "স্টুডিও ৩ডি")}
         </button>
       </div>
@@ -79,6 +95,7 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
       </div>
     </section>
     <section className="finish-panel">
+      {practice?.heading}
       <div className="finish-outcome" role="status" aria-atomic="true">
         <span className="finish-side"><i data-black={black}/>{attempt ?
           <span lang="en">{finish.number}{black ? "… " : ". "}{attempt.move.san}{reply && attempt.reply && "  " + attempt.reply.san}</span> :
@@ -121,7 +138,7 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
       </div>}
       <div className="finish-controls">
         {!attempt ? <>
-          <button type="button" className="desk-button" onClick={() => setHelp("hint")} disabled={!!help}>
+          <button type="button" className="desk-button" onClick={() => { grade(false); setHelp("hint"); }} disabled={!!help}>
             <Lightbulb size={16}/>{t("Hint", "ইঙ্গিত")}
           </button>
           <button type="button" className="desk-button" onClick={() => play(played.lan, true)}>{t("Show answer", "উত্তর দেখুন")}</button>
@@ -136,7 +153,20 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
           </button>
         </>}
       </div>
-      <div className="finish-next">
+      {practice ? <div className="finish-next">
+        <button type="button" className={"desk-button" + (net ? " highlight" : "")} onClick={practice.next}>
+          {net ? practice.last ? t("See results", "ফল দেখুন") : t("Next position", "পরের অবস্থান") :
+            t("Skip position", "এড়িয়ে যান")}<ArrowRight size={17}/>
+        </button>
+        <div className="finish-source">
+          <button type="button" className="screen-board" onClick={makeClip}>
+            <Clapperboard size={16}/>{t("Game film", "খেলার ভিডিও")}
+          </button>
+          <button type="button" className="screen-board" onClick={study}>
+            {t("Analyse", "বিশ্লেষণ")}<ArrowUpRight size={16}/>
+          </button>
+        </div>
+      </div> : <div className="finish-next">
         <button type="button" className="desk-button highlight" onClick={makeClip}>
           <Clapperboard size={17}/>{t("Create puzzle clip", "ধাঁধার ভিডিও বানান")}
         </button>
@@ -144,7 +174,7 @@ export default function FinishStudy({ finish, back, makeClip, study }: Props) {
         <button type="button" className="screen-board" onClick={study}>
           {t("Study this position", "এই অবস্থান বিশ্লেষণ করুন")}<ArrowUpRight size={16}/>
         </button>
-      </div>
+      </div>}
     </section>
   </>;
 }

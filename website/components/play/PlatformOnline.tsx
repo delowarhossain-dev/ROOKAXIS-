@@ -5,6 +5,8 @@ import { isPagesPreview,platformApi,platformPath,type PlatformSession,type Platf
 import { DEFAULT_POSITION,exportPgn,formatClock,replay,soundFor,type PlayMove,type Square } from '@/lib/chess';
 import { saveText } from '@/lib/download';
 import type { RecordGame } from '@/lib/match';
+import { saveGame } from '@/lib/storage';
+import { collectFinishes, FINISH_TRAINING } from '@/lib/finish-practice';
 import Board from '../Board';
 import { usePreferences } from '../Preferences';
 import { useDesk } from './DeskContext';
@@ -18,7 +20,7 @@ type Archive={id:string;control:string;rated:boolean;status:string;whiteName:str
 type ArchivePage={items:Archive[];nextCursor:string|null};
 type Envelope={type:string;seq:number;id?:string;payload:PlatformGame&{message?:string}};
 export default function PlatformOnline(){
-  const {t,cue}=usePreferences(),{style,protect,look,navigate,releaseFinishedGame}=useDesk();
+  const {t,cue}=usePreferences(),{style,protect,look,navigate,notice,releaseFinishedGame}=useDesk();
   const [available,setAvailable]=useState<boolean|null>(null),[legacy,setLegacy]=useState(false),[shared,setShared]=useState<string|null>(null),[session,setSession]=useState<PlatformSession|null>(null);
   const [control,setControl]=useState('3+2'),[rated,setRated]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[invite,setInvite]=useState('');
   const [gameId,setGameId]=useState(''),[game,setGame]=useState<PlatformGame|null>(null),[seq,setSeq]=useState(0),[connection,setConnection]=useState('connecting'),[pending,setPending]=useState(false),[confirm,setConfirm]=useState(false),[flip,setFlip]=useState(false),[tick,setTick]=useState(0),[archive,setArchive]=useState<Archive[]>([]);
@@ -89,6 +91,31 @@ export default function PlatformOnline(){
     black:game.blackId===session?.user.id?session.user.name:t('Opponent','প্রতিপক্ষ'),date:Date.now(),
     ended:{winner:game.result.winner,reason:game.result.reason==='checkmate'?'mate':'record'}
   }:null;
+  async function saveForPractice(item:RecordGame,fen:string) {
+    const user=session?.user.id;
+    const [verified]=await collectFinishes([item]);
+    if(!user||user!==currentUser.current||!item.side||!verified||verified.examples[0].finish.played.after!==fen)
+      throw Error(t('Could not verify this checkmate.','এই মাতটি যাচাই করা যায়নি।'));
+    if(!saveGame(item))throw Error(t('Could not save to this browser.','এই ব্রাউজারে রাখা যায়নি।'));
+    notice(t('Saved to My finishes on this device.','এই ডিভাইসে নিজের খেলার মাতে রাখা হয়েছে।'));
+    navigate('training',FINISH_TRAINING);
+  }
+  async function openArchive(item:Archive,practice=false) {
+    const {state}=await platformApi<{state:PlatformGame}>('/api/v1/games/'+item.id);
+    if(!state?.fen)throw Error(t('This game has not started yet.','খেলা এখনও শুরু হয়নি।'));
+    if(!state.result&&!practice){setGameId(item.id);return;}
+    const moves=state.moves.map(m=>m.uci),date=new Date(item.createdAt).getTime();
+    if(practice){
+      if(state.result?.reason!=='checkmate'||state.result.winner!==item.result?.winner)
+        throw Error(t('This game did not end in the expected checkmate.','প্রত্যাশিত মাতে এই খেলা শেষ হয়নি।'));
+      await saveForPractice({id:item.id,kind:'online',start:DEFAULT_POSITION,moves,date,
+        white:item.whiteName,black:item.blackName,ended:{winner:state.result.winner,reason:'mate'},
+        side:state.whiteId===session?.user.id?'w':state.blackId===session?.user.id?'b':undefined},state.fen);
+    }else if(state.result){
+      saveText(exportPgn(replay(DEFAULT_POSITION,moves),{winner:state.result.winner,reason:'record'},item.whiteName,item.blackName,date),`rookaxis-${item.id}.pgn`,'application/x-chess-pgn');
+    }
+  }
+  const saveLabel=t('Save for practice on this device','এই ডিভাইসে অনুশীলনের জন্য রাখুন');
   const endReasons:Record<string,string>={
     checkmate:t('Checkmate','কিস্তিমাত'),resignation:t('Resignation','হার মেনে নিয়েছেন'),agreement:t('By agreement','সম্মতিতে ড্র'),
     timeout:t('Time expired','সময় শেষ'),'timeout-insufficient-material':t('Time expired · insufficient material','সময় শেষ · মাত করার মতো ঘুঁটি নেই'),
@@ -111,6 +138,8 @@ export default function PlatformOnline(){
           <button className="desk-button highlight" onClick={()=>{setGameId('');setGame(null);void refresh();}}>{t('Back to the hall','খেলার ঘরে ফিরুন')}<ArrowRight size={16}/></button>
           <div className="desk-pair"><button className="desk-button" onClick={()=>look(completed)}>{t('Review this game','খেলা বিশ্লেষণ')}</button><PgnButton game={completed}/></div>
           <GameFilmActions game={completed}/>
+          {completed.ended?.reason==='mate'&&completed.side&&<button className="slim-link" disabled={busy}
+            onClick={()=>void action(()=>saveForPractice(completed,game.fen))}>{saveLabel}</button>}
         </GameResult>:<h3>{game.turn===side?t('Your move','আপনার চাল'):t('Their move','প্রতিপক্ষের চাল')}</h3>}
         {game.paused&&<p role="status">{t('Storage recovery: clocks are paused.','Storage recovery চলছে: ঘড়ি থেমে আছে।')}</p>}
         <div className="platform-move-list" aria-label={t('Moves','চাল')}>{game.moves.map((m,i)=><span key={i}>{i%2===0&&<small>{Math.floor(i/2)+1}.</small>}{m.san}</span>)}</div>
@@ -127,7 +156,17 @@ export default function PlatformOnline(){
         {rated&&(!session?.user.emailVerified||session?.user.isAnonymous)&&<p className="platform-note">{t('Create an account and verify your email to enter rated matchmaking.','Rated matchmaking-এর জন্য account তৈরি করে ইমেইল যাচাই করুন।')}</p>}
         <div className="platform-invite"><h4><Link2 size={16}/>{t('Play someone you know','পরিচিত কারও সঙ্গে খেলুন')}</h4><button className="desk-button" disabled={!session||busy||!!session.matchmaking} onClick={()=>void action(async()=>{const c=await platformApi<{id:string}>('/api/v1/challenges',{control,rated});const url=new URL(location.pathname,location.origin);url.searchParams.set('mode','online');url.searchParams.set('challenge',c.id);setInvite(url.href);})}>{t('Create an invitation','আমন্ত্রণ তৈরি')}</button>{invite&&<label>{t('Share this link','এই link পাঠান')}<input readOnly value={invite} onFocus={e=>e.target.select()}/><button className="desk-button" onClick={()=>void navigator.clipboard.writeText(invite)}>{t('Copy link','Link copy')}</button></label>}{shared&&<button className="desk-button highlight" disabled={!session||busy} onClick={()=>void action(async()=>{const match=await platformApi<{gameId:string}>('/api/v1/challenges/'+shared+'/accept',{});setGameId(match.gameId);setShared(null);history.replaceState({},'',location.pathname+'?mode=online');})}>{t('Accept shared invitation','আমন্ত্রণ গ্রহণ')}</button>}</div>
       </section><div><PlatformAccount session={session} refresh={refresh}/><PlatformSafety role={session?.profile.role}/></div></div>}
-      {!game&&session&&<section className="platform-archive" aria-busy={archiveLoading}><div className="platform-panel-heading"><h3>{t('Your game archive','আপনার খেলার সংগ্রহ')}</h3><span>{t('Stored with your account','আপনার account-এ সংরক্ষিত')}</span></div>{archive.length?<div className="platform-archive-rows">{archive.map(g=><button key={g.id} className="platform-archive-row" disabled={busy} onClick={()=>void action(async()=>{const full=await platformApi<{state:PlatformGame}>('/api/v1/games/'+g.id);if(!full.state?.fen)throw Error('This game has not started yet.');if(!full.state.result){setGameId(g.id);return;}saveText(exportPgn(replay(DEFAULT_POSITION,full.state.moves.map(m=>m.uci)),{winner:full.state.result.winner,reason:'record'},g.whiteName,g.blackName,new Date(g.createdAt).getTime()),`rookaxis-${g.id}.pgn`,'application/x-chess-pgn');})}><span>{g.whiteName}<small>vs {g.blackName}</small></span><span>{g.control}<small>{g.rated?'Rated':'Casual'}</small></span><strong>{g.result?g.result.winner==='w'?'1–0':g.result.winner==='b'?'0–1':'½–½':t('Resume','ফিরুন')}</strong><ArrowRight size={16}/></button>)}</div>:!archiveLoading&&!archiveError&&<p>{t('Your first game begins a new story. Finished games will appear here.','প্রথম খেলা থেকেই নতুন গল্প। শেষ হওয়া খেলা এখানে থাকবে।')}</p>}
+      {!game&&session&&<section className="platform-archive" aria-busy={archiveLoading}>
+        <div className="platform-panel-heading"><h3>{t('Your game archive','আপনার খেলার সংগ্রহ')}</h3><span>{t('Stored with your account','আপনার account-এ সংরক্ষিত')}</span></div>
+        {archive.length?<div className="platform-archive-rows">{archive.map(g=><div key={g.id} className="platform-archive-item">
+          <button className="platform-archive-row" disabled={busy} onClick={()=>void action(()=>openArchive(g))}>
+            <span>{g.whiteName}<small>vs {g.blackName}</small></span><span>{g.control}<small>{g.rated?'Rated':'Casual'}</small></span>
+            <strong>{g.result?g.result.winner==='w'?'1–0':g.result.winner==='b'?'0–1':'½–½':t('Resume','ফিরুন')}</strong><ArrowRight size={16}/>
+          </button>
+          {g.result?.reason==='checkmate'&&<button className="slim-link" disabled={busy||!!session.matchmaking}
+            aria-label={saveLabel+' · '+g.whiteName+' — '+g.blackName}
+            onClick={()=>void action(()=>openArchive(g,true))}>{saveLabel}<ArrowRight size={15}/></button>}
+        </div>)}</div>:!archiveLoading&&!archiveError&&<p>{t('Your first game begins a new story. Finished games will appear here.','প্রথম খেলা থেকেই নতুন গল্প। শেষ হওয়া খেলা এখানে থাকবে।')}</p>}
         {archiveLoading&&<p role="status">{t('Loading games…','খেলা লোড হচ্ছে…')}</p>}
         {archiveError&&<p className="platform-error" role="alert">{archiveError}</p>}
         <div className="platform-archive-actions">{nextCursor&&<button className="desk-button" disabled={archiveLoading} onClick={()=>void loadOlder()}>{archiveError?t('Retry older games','পুরোনো খেলা আবার লোড করুন'):t('Load older games','পুরোনো খেলা দেখুন')}<ArrowRight size={15}/></button>}{archiveError&&<button className="desk-button" disabled={archiveLoading} onClick={()=>retryArchive(x=>x+1)}>{t('Refresh game history','খেলার সংগ্রহ আবার লোড করুন')}</button>}</div>

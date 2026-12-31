@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Clapperboard, Crosshair, Heart, RotateCcw, Timer, Trophy, Zap } from "lucide-react";
+import { ArrowRight, Clapperboard, Crosshair, Heart, Puzzle, RotateCcw, Timer, Trophy, Zap } from "lucide-react";
 import { Chess, parseMove, type PlayMove } from "@/lib/chess";
 import { lineFor, puzzles } from "@/lib/study";
 import { filmLessons } from "@/lib/film-lessons";
+import { FINISH_TRAINING } from "@/lib/finish-practice";
 import { answerRun, runExpired, startRun, validScores, type PuzzleRun, type RunScore } from "@/lib/training";
 import { readStore, writeStore } from "@/lib/storage";
 import Board from "../Board";
@@ -13,6 +14,7 @@ import { useDesk } from "./DeskContext";
 import { Frame, Player } from "./controls";
 import "./platform.css";
 import FilmPractice from "./FilmPractice";
+import FinishPractice from "./FinishPractice";
 import RetryPractice from "./RetryPractice";
 import "./practice.css";
 
@@ -77,20 +79,23 @@ function Coordinates(){
 export default function Training({ number }: { number: number }) {
   const {t} = usePreferences();
   const {navigate} = useDesk();
-  const current = Number.isInteger(number) && number >= 0 && number < 3 + filmLessons.length ? number : 0;
+  const current = number === FINISH_TRAINING || (Number.isInteger(number) && number >= 0 && number < 3 + filmLessons.length) ? number : 0;
+  const film = current >= 3 && current !== FINISH_TRAINING;
   const tabs = [
     { Icon: Zap, name: t("Tactics sprint", "ট্যাকটিক্স স্প্রিন্ট") },
     { Icon: Crosshair, name: t("Coordinates", "ঘর চেনা") },
     { Icon: RotateCcw, name: t("My mistakes", "নিজের ভুল") },
-    { Icon: Clapperboard, name: t("Film studies", "ভিডিওর পাঠ") }
+    { Icon: Clapperboard, name: t("Film studies", "ভিডিওর পাঠ"), target: film ? current : 3 },
+    { Icon: Puzzle, name: t("My finishes", "নিজের খেলার মাত"), target: FINISH_TRAINING }
   ];
   return <div className="platform-page training-page">
     <div className="training-tabs" role="group" aria-label={t("Training type", "অনুশীলনের ধরন")}>
-      {tabs.map(({Icon, name}, i) => <button key={i} aria-pressed={Math.min(current, 3) === i}
-        onClick={() => navigate("training", i === 3 && current >= 3 ? current : i)}><Icon size={17}/>{name}</button>)}
+      {tabs.map(({Icon, name, target}, i) => <button key={i} aria-pressed={current === (target ?? i)}
+        onClick={() => navigate("training", target ?? i)}><Icon size={17}/>{name}</button>)}
     </div>
-    <div className={current === 1 ? "" : "training-stage"}>
-      {current === 0 ? <PuzzleSprint/> : current === 1 ? <Coordinates/> : current === 2 ? <RetryPractice/> : <FilmPractice key={current} index={current - 3}/>}
+    <div className={current === 1 || current === FINISH_TRAINING ? "" : "training-stage"}>
+      {current === 0 ? <PuzzleSprint/> : current === 1 ? <Coordinates/> : current === 2 ? <RetryPractice/> :
+        current === FINISH_TRAINING ? <FinishPractice/> : <FilmPractice key={current} index={current - 3}/>}
     </div>
   </div>;
 }

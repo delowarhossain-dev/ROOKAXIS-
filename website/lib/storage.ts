@@ -4,6 +4,7 @@ import type { ReviewUpdate } from "./review";
 import { captureReview, restoreReview, validReview, type LibraryGame } from "./saved-review";
 import { openings, puzzles } from "./study";
 import { readStore, writeStore } from "./device-store";
+import { validRecall, type Recall } from "./recall";
 export { readStore, writeStore } from "./device-store";
 
 const endings=new Set(["mate","stalemate","repetition","material","fifty","resign","time","agreed","abandoned","record"]);
@@ -55,6 +56,8 @@ export function readLibrary(): LibraryGame[] {
     const game: LibraryGame = asGame(item);
     const report = (item as LibraryGame).report;
     if (validReview(game, report)) game.report = report;
+    const recall = (item as LibraryGame).finishRecall;
+    if (game.ended?.reason === "mate" && validRecall(recall)) game.finishRecall = recall;
     games.push(game);
     ids.add(game.id);
     if (games.length === 100) break;
@@ -100,7 +103,24 @@ export function saveGame(item: RecordGame) {
   const existing = games.find(g => sameGame(g, item));
   const next: LibraryGame = asGame(item);
   if (existing?.report) next.report = existing.report;
+  if (existing?.finishRecall && next.ended?.reason === "mate" &&
+      next.ended.winner === existing.ended?.winner) next.finishRecall = existing.finishRecall;
   return writeLibrary([next, ...games.filter(g => g.id !== item.id)].slice(0, 100));
+}
+
+// Progress belongs to the game. A stale practice tab must never recreate a
+// deleted game, overwrite a different game or evict a saved engine report.
+export function saveFinishRecall(records: RecordGame[], recall: Recall) {
+  if (!validRecall(recall)) return false;
+  const games = readLibrary();
+  let matched = false;
+  for (const game of games) {
+    if (game.ended?.reason !== "mate" || !records.some(r => sameGame(game, r) &&
+        r.ended?.reason === "mate" && r.ended.winner === game.ended?.winner)) continue;
+    game.finishRecall = recall;
+    matched = true;
+  }
+  return matched && writeStore("games", games);
 }
 
 export function saveReview(item: RecordGame, result: ReviewUpdate): "saved" | "unsaved" | "failed" {

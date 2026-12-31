@@ -8,7 +8,7 @@ import { gradeMove, type ReviewUpdate } from "../../lib/review";
 import { reviewedPositions } from "../../lib/retries";
 import { captureReview, restoreReview, validReview, type LibraryGame } from "../../lib/saved-review";
 import {
-  openSavedGame, readArchive, readLibrary, readStore, removeGame, REPORT_LIMIT, saveGame, saveReview, writeStore
+  openSavedGame, readArchive, readLibrary, readStore, removeGame, REPORT_LIMIT, saveFinishRecall, saveGame, saveReview, writeStore
 } from "../../lib/storage";
 
 const memory = new Map<string, string>();
@@ -35,6 +35,31 @@ const played = [variation(-100, "f2f3"), rows[1], { ...variation(-99999, "g2g4")
 const result: ReviewUpdate = { rows, grades: history.map((move, i) => gradeMove(move, [rows[i]], played[i], i + 1)) };
 const original = captureReview(record, result)!;
 const restore = () => openSavedGame(record).result;
+
+test("finish progress survives report refresh, follows its games and cannot resurrect a deleted entry", () => {
+  const recall = { due: 600012, stage: 0, clean: 0, attempts: 1 };
+  const duplicate = { ...record, id: "second" };
+  assert.ok(saveGame(record) && saveGame(duplicate));
+  assert.equal(saveReview(record, result), "saved");
+  assert.ok(saveFinishRecall([record, duplicate], recall));
+  assert.ok(readLibrary().every(item => item.finishRecall?.due === recall.due));
+  assert.ok(saveGame(record));
+  assert.equal(saveReview(record, result), "saved");
+  assert.deepEqual(readLibrary()[0].finishRecall, recall);
+  assert.ok(restore());
+  assert.equal("finishRecall" in readArchive()[0], false);
+  limit = 0;
+  assert.equal(saveFinishRecall([record], { ...recall, attempts: 2 }), false);
+  assert.deepEqual(readLibrary()[0].finishRecall, recall);
+  assert.ok(restore());
+  limit = Infinity;
+  assert.ok(removeGame(record.id));
+  assert.equal(saveFinishRecall([record], recall), false);
+  assert.equal(readLibrary().length, 1);
+  assert.ok(saveGame({ ...duplicate, moves: ["d2d4"], ended: null }));
+  assert.equal(readLibrary()[0].finishRecall, undefined);
+  assert.equal(saveFinishRecall([duplicate], recall), false);
+});
 
 test("only complete reviews attach, and re-saving the finished match retains all classifications and retries", () => {
   assert.equal(saveReview(record, result), "unsaved");

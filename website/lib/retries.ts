@@ -1,23 +1,18 @@
 import { Chess, parseMove, replay, type Color, type Move } from "./chess";
 import type { MoveGrade } from "./review";
 import { readStore, writeStore } from "./storage";
+import { scheduleRecall, validRecall, type Recall } from "./recall";
 
 export const RETRY_LIMIT = 80;
-const intervals = [1, 3, 7, 14, 30];
-const minute = 60_000;
 const misses = ["inaccuracy", "mistake", "blunder"] as const;
 type Miss = typeof misses[number];
 
-export type Retry = {
+export type Retry = Recall & {
   fen: string;
   played: string;
   quality: Miss;
   line: string[];
   depth: number;
-  due: number;
-  stage: number;
-  attempts: number;
-  clean: number;
 };
 
 export const retryKey = (fen: string) => fen.split(" ").slice(0, 5).join(" ");
@@ -27,9 +22,7 @@ function validRetry(item: unknown): item is Retry {
   if (!item || typeof item !== "object") return false;
   const v = item as Retry;
   if (typeof v.fen !== "string" || v.fen.length > 120 || typeof v.played !== "string" ||
-      !misses.includes(v.quality) || !integer(v.stage, intervals.length) ||
-      !integer(v.attempts, 1_000_000) || !integer(v.clean, v.attempts) || v.clean < v.stage ||
-      !integer(v.due, 8e15) || !integer(v.depth, 255) ||
+      !misses.includes(v.quality) || !validRecall(v) || !integer(v.depth, 255) ||
       !Array.isArray(v.line) || !v.line.length || v.line.length > 5 ||
       !v.line.every(m => typeof m === "string") || v.line[0] === v.played) return false;
   try {
@@ -93,10 +86,7 @@ export function writeRetries(items: Retry[]) {
 }
 
 export function scheduleRetry(v: Retry, clean: boolean, now: number): Retry {
-  // Extra practice before the scheduled time cannot advance a card early.
-  const stage = clean ? (v.due > now ? v.stage : Math.min(v.stage + 1, intervals.length)) : 0;
-  const due = !clean ? now + 10 * minute : v.due > now ? v.due : now + intervals[stage - 1] * 1440 * minute;
-  return { ...v, stage, due, attempts: v.attempts + 1, clean: v.clean + Number(clean) };
+  return { ...v, ...scheduleRecall(v, clean, now) };
 }
 
 export function tryRetry(v: Retry, uci: string) {

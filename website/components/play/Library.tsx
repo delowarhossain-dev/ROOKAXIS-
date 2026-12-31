@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Check, Clapperboard, Download, Search, Trash2, Trophy } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChartNoAxesCombined, Check, Clapperboard, Download, Puzzle, Search, Trash2, Trophy } from "lucide-react";
+import { FINISH_TRAINING } from "@/lib/finish-practice";
 import { replay } from "@/lib/chess";
 import type { RecordGame } from "@/lib/match";
 import type { LibraryGame } from "@/lib/saved-review";
@@ -32,6 +33,8 @@ function Entry({record,remove}:{record:LibraryGame;remove:(item:RecordGame)=>voi
       </div>
     </div>
     <div className="archive-buttons">
+      {game && record.ended?.reason === "mate" && game.isCheckmate() && record.moves.length > 0 &&
+        <Tool label={t("Find the finish","শেষ চাল খুঁজুন")} action={()=>look(record,record.moves.length-1,"finish")}><Puzzle size={16}/></Tool>}
       {game&&record.moves.length>0&&<Tool label={t("Watch game film","খেলার ভিডিও দেখুন")} action={()=>look(record,0,true)}><Clapperboard size={16}/></Tool>}
       <Tool label={t("Download PGN","PGN ডাউনলোড")} disabled={!game} action={()=>download(record)}><Download size={16}/></Tool>
       <Tool label={t("Delete game","খেলা মুছুন")} action={()=>remove(record)}><Trash2 size={16}/></Tool>
@@ -66,6 +69,7 @@ export default function Library({showInsights}:{showInsights:boolean}){
         <button onClick={()=>navigate("puzzles")}><span>{t("Puzzles solved","পাজল সমাধান")}</span><strong>{stats.puzzles.length} / {puzzles.length}</strong><ArrowUpRight size={16}/></button>
         <div><span>{t("Solved unaided","সাহায্য ছাড়া")}</span><strong>{stats.perfect.length}</strong></div>
         <button onClick={()=>navigate("openings")}><span>{t("Opening drills","ওপেনিং অনুশীলন")}</span><strong>{stats.openings.length} / {openings.length*2}</strong><ArrowUpRight size={16}/></button>
+        <button onClick={()=>navigate("training",FINISH_TRAINING)}><span>{t("My finishes","নিজের খেলার মাত")}</span><Puzzle size={17}/><ArrowUpRight size={16}/></button>
       </div>
       <div className="stats-heading"><Trophy size={18}/>{t("Online & computer","অনলাইন ও কম্পিউটার")}</div>
       <div className="scorecard">

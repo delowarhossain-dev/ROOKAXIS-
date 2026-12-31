@@ -1,6 +1,7 @@
 import { Chess, parseMove, replay, type Color } from "./chess";
 import { endVariation, type Variation } from "./engine";
 import type { RecordGame } from "./match";
+import type { Recall } from "./recall";
 import { gradeDecision, materialOffered, type ReviewUpdate } from "./review";
 
 // Retain the evidence needed to recreate a grade, not a second player profile.
@@ -15,7 +16,7 @@ type Turn = {
   offered: number;
 };
 export type SavedReview = { version: 1; saved: number; start: string; turns: Turn[]; last: Line };
-export type LibraryGame = RecordGame & { report?: SavedReview };
+export type LibraryGame = RecordGame & { report?: SavedReview; finishRecall?: Recall };
 
 const pack = (line: Variation, count = 5): Line => [line.depth, line.cp, line.mate ?? null, line.moves.slice(0, count)];
 const line = ([depth, cp, mate, moves]: Line): Variation => ({ depth, cp, moves, ...(mate === null ? {} : { mate }) });
