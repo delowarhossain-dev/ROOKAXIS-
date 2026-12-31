@@ -7,6 +7,35 @@ async function canPlay(page: Page) {
   return page.evaluate(() => !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"'));
 }
 
+test("a cold deep link cannot start the default chapter before the film menu is ready", async ({page, isMobile}) => {
+  let resume!: () => void;
+  const gate = new Promise<void>(done => { resume = done; });
+  await page.route(/\/_next\/static\/.*\.js(?:\?|$)/, async route => {
+    await gate;
+    await route.continue();
+  });
+  const strip = page.locator("#film");
+  const cue = strip.locator(".film-chapters button").filter({hasText:"Your move"});
+  try {
+    await page.goto("?film=castle&solve=1#film", {waitUntil:"commit"});
+    await expect(strip).toHaveAttribute("aria-busy","true");
+    await expect(page.locator(".hero-film-preview")).toBeDisabled();
+    await expect(strip.locator(".film-cover")).toBeDisabled();
+    await expect(cue).toBeDisabled();
+    await expect(strip.locator(".film-play-board a").first()).not.toHaveAttribute("href",/.+/);
+  } finally {
+    resume();
+  }
+  await (isMobile ? cue.tap() : cue.click());
+  const player = page.locator(".film-player");
+  await expect(player.getByRole("switch")).toBeChecked();
+  await expect(player.locator("video")).toHaveAttribute("src", new RegExp(filmFiles("castle", !!isMobile).movie + "$"));
+  if (await canPlay(page)) {
+    await expect(player.locator(".film-puzzle")).toBeVisible({timeout:15000});
+    expect(await player.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(films.castle.decision, 1);
+  }
+});
+
 test("films are opt-in, addressable and linked to each playable board", async ({page, isMobile, request}) => {
   const movies: string[] = [];
   page.on("request", req => { if (req.url().endsWith(".mp4")) movies.push(req.url()); });

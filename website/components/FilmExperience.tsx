@@ -22,6 +22,7 @@ type Launch = {
 type Playback = "loading" | "playing" | "paused" | "ended" | "blocked" | "error";
 type PlaybackPreferences = Pick<Launch, "muted" | "captions" | "paused" | "attempted">;
 const FilmContext = createContext({
+  ready: false,
   selected: filmOrder[0] as FilmId,
   interactive: false,
   setInteractive: (_enabled: boolean) => {},
@@ -35,6 +36,9 @@ export const useFilm = () => useContext(FilmContext);
 
 export function FilmProvider({ children }: { children: React.ReactNode }) {
   const { bn } = usePreferences();
+  // The static HTML doesn't know the query string. Don't let a tap on
+  // the default film's chapter carry its timestamp into a linked film.
+  const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState<FilmId>(filmOrder[0]);
   const [interactive, changeInteractive] = useState(false);
   const [launch, setLaunch] = useState<Launch | null>(null);
@@ -46,6 +50,7 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
       setSelected(linkedFilm(location.search));
       changeInteractive(new URLSearchParams(location.search).get("solve") === "1");
       setLaunch(null);
+      setReady(true);
     };
     sync();
     window.addEventListener("popstate", sync);
@@ -85,7 +90,7 @@ export function FilmProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  return <FilmContext.Provider value={{ selected, selectFilm, interactive, setInteractive, openFilm, closeFilm, inlineLaunch: launch?.inline ? launch : null, isFilmOpen: !!launch }}>
+  return <FilmContext.Provider value={{ ready, selected, selectFilm, interactive, setInteractive, openFilm, closeFilm, inlineLaunch: launch?.inline ? launch : null, isFilmOpen: !!launch }}>
     {children}
     {launch && !launch.inline && <FilmDialog key={launch.id} launch={launch}/>}
   </FilmContext.Provider>;
@@ -101,7 +106,8 @@ function FilmDialog({ launch }: { launch: Launch }) {
 
 function Chapters({ time, seek }: { time?: number; seek: (at: number) => void }) {
   const { t } = usePreferences();
-  const film = films[useFilm().selected];
+  const { selected, ready } = useFilm();
+  const film = films[selected];
   const active = time === undefined ? undefined : chapterAt(film, time);
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -116,7 +122,7 @@ function Chapters({ time, seek }: { time?: number; seek: (at: number) => void })
     }
   }, [active, t]);
   return <div ref={strip} className="film-chapters" role="group" aria-label={t("Film chapters", "ভিডিওর অধ্যায়")}>
-    {film.chapters.map(chapter => <button key={chapter.at} type="button" onClick={() => seek(chapter.at)}
+    {film.chapters.map(chapter => <button key={selected + chapter.at} type="button" disabled={!ready} onClick={() => seek(chapter.at)}
       aria-current={active === chapter ? "time" : undefined}>
       <span className="mono">{filmClock(chapter.at)}</span>{t(...chapter.label)}
     </button>)}
@@ -124,11 +130,11 @@ function Chapters({ time, seek }: { time?: number; seek: (at: number) => void })
 }
 
 function StudySwitch({ tryNow }: { tryNow?: () => void }) {
-  const { selected, interactive, setInteractive } = useFilm();
+  const { ready, selected, interactive, setInteractive } = useFilm();
   const { t } = usePreferences();
   const stamp = filmClock(films[selected].decision);
   return <div className="film-study-strip">
-    <button type="button" role="switch" aria-checked={interactive} onClick={() => setInteractive(!interactive)}>
+    <button type="button" role="switch" disabled={!ready} aria-checked={interactive} onClick={() => setInteractive(!interactive)}>
       <i aria-hidden="true"/>{t("Pause and solve", "থামিয়ে সমাধান করুন")}
     </button>
     {tryNow ? <button type="button" className="try-position" onClick={tryNow}><Puzzle size={15}/>{t("Try the position", "চাল দিন")}</button>
@@ -387,7 +393,7 @@ function FilmPlayer({ launch }: { launch: Launch }) {
 
 export default function FilmPanel() {
   const { t } = usePreferences();
-  const { selected, selectFilm, openFilm, inlineLaunch } = useFilm();
+  const { ready, selected, selectFilm, openFilm, inlineLaunch } = useFilm();
   const solved = useFilmProgress();
   const next = nextUnsolved(selected, solved);
   const shelf = useRef<HTMLDivElement>(null);
@@ -401,7 +407,7 @@ export default function FilmPanel() {
       node.scrollIntoView({ block: "center", behavior: "instant" });
     }
   }
-  return <section id="film" className="film-section" aria-labelledby="film-heading">
+  return <section id="film" className="film-section" aria-busy={!ready} aria-labelledby="film-heading">
     <div className="wrap">
       <div className="film-heading-row label">
         <span className="film-index"><span>01 /</span>{t("Film studies", "ভিডিওর পাঠ")}</span>
@@ -412,7 +418,7 @@ export default function FilmPanel() {
         <p>{t("Choose a film and take over at the critical move. Each study opens on the same 3D board.", "একটি ভিডিও বাছুন। গল্পের সবচেয়ে গুরুত্বপূর্ণ চালটি এবার নিজেই দিন একই ৩ডি বোর্ডে।")}</p>
       </div>
       <div ref={shelf} className="film-programme" role="group" aria-label={t("Choose a film", "ভিডিও বাছুন")}>
-        {filmOrder.map((id, index) => <button key={id} type="button" aria-pressed={selected === id} onClick={() => selectFilm(id)}>
+        {filmOrder.map((id, index) => <button key={id} type="button" disabled={!ready} aria-pressed={ready && selected === id} onClick={() => selectFilm(id)}>
           <img src={withBasePath(filmFiles(id,false).still)} alt="" width="360" height="255" loading="lazy"/>
           <span className="mono film-no">{String(index + 1).padStart(2,"0")}</span>
           <strong>{t(...films[id].title)}</strong>
@@ -431,19 +437,20 @@ export default function FilmPanel() {
       </div>}
       {inlineLaunch ? <FilmPlayer key={inlineLaunch.id} launch={inlineLaunch}/> : <>
         <StudySwitch/>
-        <button type="button" key={selected} className={"film-cover film-" + selected} onClick={() => watch()}
-          aria-label={t("Watch", "দেখুন") + " " + t(...film.title) + ", " + filmClock(film.seconds)}>
-          <picture>
+        <button type="button" key={selected} disabled={!ready} className={"film-cover film-" + selected} onClick={() => watch()}
+          aria-label={ready ? t("Watch", "দেখুন") + " " + t(...film.title) + ", " + filmClock(film.seconds) : t("Loading film menu", "ভিডিওর তালিকা লোড হচ্ছে")}>
+          {ready && <picture>
             <source media="(max-width: 767px)" srcSet={withBasePath(filmFiles(selected, true).poster)}/>
             <img src={withBasePath(filmFiles(selected, false).poster)} width="1920" height="1080" loading="lazy" alt=""/>
-          </picture>
-          <span className="film-cover-play"><Play size={23} fill="currentColor" strokeWidth={1}/><span>{t("Watch film", "ভিডিও দেখুন")}</span></span>
+          </picture>}
+          {ready ? <span className="film-cover-play"><Play size={23} fill="currentColor" strokeWidth={1}/><span>{t("Watch film", "ভিডিও দেখুন")}</span></span>
+            : <span className="label">{t("Loading film menu…", "ভিডিওর তালিকা লোড হচ্ছে…")}</span>}
         </button>
         <Chapters seek={watch}/>
       </>}
       <div className="film-play-board">
         <div><span className="label">{t("Study", "পাঠ")} / 0{number}</span><p>{t(...film.summary)}</p></div>
-        <a href={PLAY + filmStudy(selected)}>{t("Solve the film position", "ভিডিওর পজিশন সমাধান করুন")}<ArrowUpRight size={18}/></a>
+        <a href={ready ? PLAY + filmStudy(selected) : undefined}>{t("Solve the film position", "ভিডিওর পজিশন সমাধান করুন")}<ArrowUpRight size={18}/></a>
         <a href={PLAY + "?board=studio"}>{t("Play the 3D board", "৩ডি বোর্ডে খেলুন")}<ArrowUpRight size={17}/></a>
       </div>
     </div>

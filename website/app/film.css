@@ -16,6 +16,8 @@
 .film-intro h2 .em { white-space:nowrap; font-weight:400; }
 .film-intro p { max-width:26em; color:#a9b69f; font-size:14px; line-height:1.65; }
 
+.film-section[aria-busy=true] :is(.film-chapters,.film-study-strip,.film-play-board>div,.film-play-board>a:first-of-type) { visibility:hidden; }
+.film-section[aria-busy=true] button,.hero-film-preview:disabled { cursor:progress; }
 .film-programme { display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:2px; }
 .film-programme button {
   display:grid; position:relative; gap:6px; align-content:start; text-align:left;
