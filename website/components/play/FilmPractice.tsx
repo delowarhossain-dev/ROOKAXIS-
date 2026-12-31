@@ -15,14 +15,14 @@ export default function FilmPractice({ index }: { index: number }) {
   const { t } = usePreferences();
   const { style, navigate, look, notice } = useDesk();
   const lesson = filmLessons[index];
-  const [flip, rotate] = useState(false);
-  const { board, at, line, history, done, refuted, missed, help, waiting, guided, prompt, solved, rewind, saveError, hint, follow } = useFilmLesson(lesson);
+  const { board, asBlack, status, at, line, history, done, refuted, missed, help, waiting, guided, prompt, solved, rewind, saveError, hint, follow } = useFilmLesson(lesson);
+  const [flip, rotate] = useState(asBlack);
   const next = nextUnsolved(lesson.slug, solved);
   useEffect(() => { if (saveError) notice(saveError); }, [saveError, notice]);
   const panel = <div className="training lesson-panel">
     <div className="recall-kicker"><Clapperboard size={17}/><span className="label">{t("Film studies", "ভিডিওর পাঠ")}</span><span className="mono">{String(index + 1).padStart(2,"0")} / {String(filmLessons.length).padStart(2,"0")}</span></div>
     <div className="training-title">
-      <h2>{done ? t("Checkmate", "কিস্তিমাত") : refuted ? t("Black escapes", "কালো পালিয়েছে") : t(...lesson.title)}<i>.</i></h2>
+      <h2>{done || refuted ? status : t(...lesson.title)}<i>{t(".", "।")}</i></h2>
       <p className={missed || refuted ? "mistake" : ""} role="status">{prompt}</p>
     </div>
     <div className="lesson-line" lang="en" aria-label={t("Played moves", "খেলা চাল")}>
@@ -57,7 +57,7 @@ export default function FilmPractice({ index }: { index: number }) {
     </div>
   </div>;
   return <Frame flip={flip} rotate={() => rotate(!flip)} panel={panel} finished={done || refuted}
-    tools={<span className="ready-hint">{done ? t("Checkmate", "কিস্তিমাত") : refuted ? t("Black escapes", "কালো পালিয়েছে") : waiting ? t("Replying…", "চাল দিচ্ছে…") : t("White to move", "সাদার চাল")}</span>}>
+    tools={<span className="ready-hint">{status}</span>}>
     <Player side={flip ? "w" : "b"} name={flip ? t("White", "সাদা") : t("Black", "কালো")}/>
     <Board {...style} {...board} flip={flip}/>
     <Player side={flip ? "b" : "w"} name={flip ? t("Black", "কালো") : t("White", "সাদা")}/>

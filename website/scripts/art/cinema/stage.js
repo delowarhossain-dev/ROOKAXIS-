@@ -84,7 +84,7 @@ export async function createStage(width,height,install) {
     else screen.render(scene,camera);
     return screen.domElement;
   }
-  function sculpture(type,color,{turn=0,tilt=0,drop=0,fx,...lens}={}) {
+  function sculpture(type,color,{turn=0,tilt=0,drop=0,fx,focus,...lens}={}) {
     clear();
     studio.board.visible=false;
     const {model,shade}=man(type,color);
@@ -97,16 +97,17 @@ export async function createStage(width,height,install) {
       effect.draw({...fx,turn,tilt,drop});
     }
     view({look:[0,1.6,0],radius:6,elev:5,...lens});
-    return frame();
+    return frame(focus);
   }
-  function game({ply=0,action=null,progress=1,choice="",travel=[],marks:lights=[],hide=[],fx,focus,...lens}) {
+  function game({ply=0,action=null,progress=1,choice="",branch="",travel=[],marks:lights=[],hide=[],fx,focus,...lens}) {
     clear();
     studio.board.visible=true;
-    studio.theme(score.slug==="passing"?"sand":score.slug==="queen"?"sage":"slate");
+    studio.theme(score.slug==="duet"?"ink":score.slug==="passing"?"sand":score.slug==="queen"?"sage":"slate");
     view(lens);
     let pieces=choice ? score.choices[choice].men : score.positions[ply];
     let move=action===null ? null : score.moves[action];
     if (move) pieces=score.positions[action];
+    if (branch) move=score.choices[branch];
     for (const piece of pieces) {
       const {square,type,color}=piece;
       if(hide.includes(square))continue;

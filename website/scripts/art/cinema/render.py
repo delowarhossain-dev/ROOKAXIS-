@@ -1,7 +1,7 @@
 """Deterministic local proof, master and web renderer for the film studies."""
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
-import argparse, json, os, io, time, base64, subprocess, hashlib, shutil, mimetypes
+import argparse, json, os, io, time, base64, subprocess, hashlib, shutil, mimetypes, tempfile
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw, ImageStat
 
@@ -140,7 +140,15 @@ def film(slug,phone):
         dest=OUT/(name+'.mp4')
         run([FFMPEG,'-nostdin','-y','-v','error','-f','concat','-safe','0','-i',playlist,'-i',OUT/(slug+'.wav'),'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','160k','-ar','48000','-movflags','+faststart','-metadata','title=Rookaxis · '+info['title'],'-t',seconds,dest])
         probe(dest,seconds,w,h)
-        shutil.copyfile(dest,output)
+        # A preview may be serving the previous film. Stage a complete copy
+        # on this volume and switch it into place without truncating the live MP4.
+        with tempfile.NamedTemporaryFile(dir=OUT, suffix='.mp4', delete=False) as tmp:
+            staged = Path(tmp.name)
+        try:
+            shutil.copyfile(dest, staged)
+            staged.replace(output)
+        finally:
+            staged.unlink(missing_ok=True)
     def stream(still):
         proof_mode=args.mode=='animatic'
         if proof_mode:scenes=[(-1,0,seconds)]

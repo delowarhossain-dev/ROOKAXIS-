@@ -10,7 +10,7 @@ export type FilmLesson = {
   start: string;
   san: string[];
   leadIn: string[];
-  alternative?: { san: [string, string]; explanation: Copy };
+  alternative?: { san: [string, string]; title: Copy; explanation: Copy };
   prompts: Copy[];
   clues: Copy[];
   ending: Copy;
@@ -79,7 +79,23 @@ export const filmLessons: FilmLesson[] = [
     ending: ["Castling brings the rook to f1 and the king to g1. The rook checks, the king guards g2 and the knight covers e2. Black’s pawns block the other side exits.", "কাসলিংয়ে নৌকা f1 থেকে চেক দেয়। g1-এর রাজা g2 আর c1-এর ঘোড়া e2 পাহারা দেয়। বাকি পাশের ঘরগুলো কালোর নিজের বোড়ে আটকে রেখেছে।"],
     alternative: {
       san: ["Rf1+", "Kg2"],
+      title: ["Black escapes", "কালো পালিয়েছে"],
       explanation: ["The rook checks, but your king is still on e1. Black escapes to g2. Try moving your king first.", "নৌকা চেক দিয়েছে, কিন্তু আপনার রাজা এখনও e1-এ। কালো g2-এ পালায়। এবার আগে আপনার রাজা চালুন।"]
+    }
+  },
+  {
+    slug: "duet",
+    title: films.duet.title,
+    start: "8/8/8/4k3/8/8/PP3R2/K1n4r b - - 0 29",
+    leadIn: [],
+    san: ["Nb3#"],
+    prompts: [["Any knight move uncovers your rook. Which one gives mate immediately?", "ঘোড়া সরালেই নৌকা চেক দেবে। কোন ঘরে গেলে সঙ্গে সঙ্গেই মাত হবে?"]],
+    clues: [["Attack a1 with the knight as well. Even if a pawn can take it, the rook will still give check.", "ঘোড়াটিকেও দিয়ে a1 আক্রমণ করুন। বোড়ে ঘোড়াকে নিলেও নৌকার চেক থেকে যাবে।"]],
+    ending: ["Double check. Taking the knight leaves the rook’s check. Blocking the rook leaves the knight’s check. The rook guards b1 and White’s pawns occupy a2 and b2.", "জোড়া চেক। ঘোড়াকে নিলে নৌকার চেক থাকবে। নৌকাকে আটকালে ঘোড়ার চেক থাকবে। নৌকা b1 পাহারা দিচ্ছে। a2 আর b2-তে সাদার নিজের বোড়ে।"],
+    alternative: {
+      san: ["Nd3+", "Rf1"],
+      title: ["White blocks", "সাদা চেক আটকাল"],
+      explanation: ["White blocks with 30.Rf1. Your rook can now take on f1 for mate, but that takes two moves. Where can the knight give check too?", "সাদা 30.Rf1 দিয়ে চেক আটকেছে। এখন f1-এ নৌকা নিলে মাত হবে, তবে তাতে দুই চাল লাগবে। ঘোড়াও কোথা থেকে চেক দিতে পারে?"]
     }
   }
 ];
@@ -90,14 +106,16 @@ export function lessonStart(lesson: FilmLesson) {
   return game.fen();
 }
 
-export function studyRecord(start: string, moves: string[]): RecordGame {
+export function studyRecord(start: string, moves: string[], perspective = start): RecordGame {
   const date = Date.now();
   return {
     id: "practice-" + date, kind: "study", date, start, moves,
+    side: perspective.split(" ")[1] === "b" ? "b" : "w",
     white: "White", black: "Black", ended: verdict(replay(start, moves))
   };
 }
 
 export function lessonRecord(lesson: FilmLesson) {
-  return studyRecord(lesson.start, lineFor([...lesson.leadIn, ...lesson.san], lesson.start));
+  // The side that takes over can differ from the opening side of the film.
+  return studyRecord(lesson.start, lineFor([...lesson.leadIn, ...lesson.san], lesson.start), lessonStart(lesson));
 }

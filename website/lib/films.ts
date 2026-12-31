@@ -1,5 +1,5 @@
 // Lightweight programme for the home page. Keep the chess engine in the playground.
-export const filmOrder = ["queen", "fourth", "square", "passing", "castle"] as const;
+export const filmOrder = ["queen", "fourth", "square", "passing", "castle", "duet"] as const;
 export type FilmId = typeof filmOrder[number];
 type Copy = [string, string];
 export type Chapter = { at: number; label: Copy; action?: { route: string; label: Copy } };
@@ -83,6 +83,23 @@ export const films: Record<FilmId, Film> = {
       { at: 35.8, label: ["The rule", "নিয়ম"] },
       { at: 39.9, label: ["Compare", "তুলনা"], action: { route: "coach&n=7&board=studio", label: ["Ask ChessMind", "চেসমাইন্ডকে জিজ্ঞেস করুন"] } },
       { at: 45.8, label: ["Play the study", "নিজে খেলুন"] }
+    ]
+  },
+  duet: {
+    title: ["Counterpoint", "দুই সুরে মাত"],
+    summary: ["Black can force mate in two. Can you do it in one?", "কালো দুই চালে মাত দিতে পারে। আপনি কি এক চালেই পারবেন?"],
+    seconds: 56, lesson: 8, decision: 26.2, reveal: 29,
+    chapters: [
+      { at: 0, label: ["The strings", "দুটি তার"] },
+      { at: 7.2, label: ["The first rank", "প্রথম সারি"] },
+      { at: 11.4, label: ["One check", "একটি চেক"] },
+      { at: 15.3, label: ["A block", "বাধা"] },
+      { at: 18.9, label: ["Mate in two", "দুই চালে মাত"] },
+      { at: 24, label: ["Your move", "আপনার চাল"] },
+      { at: 29, label: ["The leap", "লাফ"] },
+      { at: 33.3, label: ["Two checks", "জোড়া চেক"] },
+      { at: 42.2, label: ["The defence", "রক্ষার চেষ্টা"], action: {route: "coach&n=8&board=studio", label: ["Ask ChessMind", "চেসমাইন্ডকে জিজ্ঞেস করুন"]} },
+      { at: 51.8, label: ["Play the study", "নিজে খেলুন"] }
     ]
   }
 };

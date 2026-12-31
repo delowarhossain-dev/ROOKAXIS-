@@ -12,7 +12,7 @@ import { usePreferences } from "./Preferences";
 export default function FilmPuzzle({ id, time, resume }: { id: FilmId; time: number; resume: () => void }) {
   const { t } = usePreferences();
   const lesson = filmLessons.find(item => item.slug === id)!;
-  const { board, at, line, history, done, refuted, missed, help, waiting, guided, prompt, rewind, saveError, hint } = useFilmLesson(lesson);
+  const { board, status, at, line, history, done, refuted, missed, help, waiting, guided, prompt, rewind, saveError, hint } = useFilmLesson(lesson);
   const [studio, setStudio] = useState(false);
   const heading = useId();
   const promptId = useId();
@@ -44,7 +44,7 @@ export default function FilmPuzzle({ id, time, resume }: { id: FilmId; time: num
     rewind();
     requestAnimationFrame(() => { if (root.current) focusBoard(); });
   };
-  const theme = id === "passing" ? "sand" : id === "castle" ? "slate" : "sage";
+  const theme = id === "passing" ? "sand" : id === "castle" ? "slate" : id === "duet" ? "ink" : "sage";
   return <div className={"film-puzzle " + theme} role="group" tabIndex={-1}
     aria-labelledby={heading} aria-describedby={promptId} ref={root}>
     <div className="film-puzzle-board">
@@ -52,7 +52,7 @@ export default function FilmPuzzle({ id, time, resume }: { id: FilmId; time: num
     </div>
     <div className="film-puzzle-copy">
       <div className="film-bookmark mono"><i/>{filmClock(time)}<span>/</span>{filmClock(films[id].seconds)}</div>
-      <h3 id={heading}>{done ? t("Checkmate.", "কিস্তিমাত।") : refuted ? t("Black escapes.", "কালো পালিয়েছে।") : waiting ? t("Black replies.", "কালোর জবাব।") : t("White to move.", "সাদার চাল।")}</h3>
+      <h3 id={heading}>{status}{t(".", "।")}</h3>
       <p id={promptId} className={missed || refuted ? "retry" : ""} role="status">{prompt}</p>
       <div className="film-played mono" lang="en" aria-label={t("Played moves", "খেলা চাল")}>
         {line.map((_, i) => <span key={i} aria-current={i === at ? "step" : undefined}>{history[i] || "· · ·"}</span>)}

@@ -1,4 +1,4 @@
-.training-page .training-tabs { gap:clamp(14px, 3vw, 36px); }
+.training-page .training-tabs { flex-wrap:wrap; gap:0 clamp(14px, 3vw, 36px); }
 .lesson-panel { gap:19px; }
 .recall-kicker,.recall-stats,.recall-result>div,.recall-finished,.lesson-picker button,.recall-actions,.recall-empty>div {
   display:flex; align-items:center; gap:10px;
@@ -43,9 +43,10 @@
 .save-retries select { background:#191c18; color:var(--white); border:1px solid var(--edge); font-size:13px; border-radius:6px; padding:6px; min-width:0; }
 .save-retries .desk-button { font-size:13px; padding-inline:5px; min-height:42px; }
 .save-retries small { grid-column:1/-1; color:var(--gray); line-height:1.5; font-size:12px; }
-@media(max-width:640px) {
+@media(max-width:730px) {
   .training-page .training-tabs { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
   .training-page .training-tabs button { min-height:42px; gap:6px; }
+  .training-page .training-tabs button:last-child:nth-child(odd) { grid-column:1/-1; justify-content:center; }
   .lesson-panel { gap:15px; }
   .recall-empty>div>* { width:100%; }
 }

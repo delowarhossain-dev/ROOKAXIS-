@@ -118,7 +118,7 @@ class Room:
         self.lay(at,.014*level*self.noise(x,1200,4960)*np.sin(np.pi*x/length)**2,
                  np.linspace(.72,-.29,len(x)) if reverse else np.linspace(-.3,.74,len(x)))
 
-    def write(self, path):
+    def write(self, path, trim_db=0):
         # Short stereo early reflections plus low room air, faded at both edges.
         dry = self.mix.copy()
         for delay, amount in ((.019,.105),(.037,.068),(.063,.042),(.103,.03),(.151,.016),(.226,.009)):
@@ -134,7 +134,7 @@ class Room:
         self.mix[-ramp:] *= np.linspace(1,0,ramp)[:,None]
         # Gently compress the close transients while keeping their stereo image.
         audio = np.tanh(self.mix*4.55)
-        audio *= .807/max(np.max(np.abs(audio)),.001)
+        audio *= .807/max(np.max(np.abs(audio)),.001) * 10**(trim_db/20)
         pcm = np.round(32767*audio).astype('<i2')
         with wave.open(str(path),'wb') as wav:
             wav.setparams((2,2,RATE,0,'NONE','not compressed'))
@@ -282,7 +282,118 @@ def castle(beats):
     room.write(DEST/'castle.wav')
 
 
+def duet(beats):
+    """Two original string voices. Spatial cues follow the black-side camera."""
+    room = Room(beats['duration'], 482119)
+    check, mute, take = beats['trialContacts']
+    jump, = beats['contacts']
+
+    def wire(at, hz, hold, level, pan, strike=.286, stop=.32):
+        # A felt hammer excites different partials depending on its point of
+        # contact. Stiff wire stretches the upper overtones, the wooden case
+        # answers a little later, and the damper can cut a note short.
+        t = clock(hold)
+        attack = 1-np.exp(-t/.0015)
+        end = np.minimum(1, (hold-t)/stop)**2
+        y = np.zeros_like(t)
+        for n in range(1,18):
+            k = hz*n*(1+.000081*n*n)**.5
+            phase = TAU*(k*t+.00023*k*(1-np.exp(-t/.012)))
+            weight = np.sin(np.pi*n*strike)/(n**1.34)
+            mode = np.sin(phase)+.392*np.sin(phase*1.00115+.14)
+            y += weight*mode*np.exp(-t*(.562+n*.145))
+        tap = room.noise(t,890,6400)*np.exp(-t/.0067)
+        y = level*attack*end*(y+.39*tap)
+        room.lay(at,y,pan)
+        room.lay(at+.0073,y*.24,-.76*pan)
+        room.lay(at+.0264,y*.16,-.91*pan)
+
+    def resonance(at, span, hz, level, pan):
+        t = clock(span)
+        env = np.sin(np.pi*t/span)**1.62
+        arc = TAU*hz*t+.14*np.sin(t*4.03)
+        tone = np.sin(arc)+.39*np.sin(1.998*arc+.2)+.15*np.sin(3.011*arc)
+        room.lay(at,level*env*tone,pan)
+
+    def gear(start, span, count, backwards=False):
+        for i in range(count):
+            t = i/count
+            at = start+span*(t**1.52 if backwards else t)
+            room.key(at,(.68-t)*(-1 if backwards else 1),
+                     (.025+.022*np.sin(np.pi*t))*(1.56 if i%5==0 else 1))
+            if i%3==0:
+                room.felt(at+.031,.059,.23,.0067)
+
+    # The visible hammers move in time with their own strings. A separate
+    # low bowed resonance bridges camera changes without obscuring a landing.
+    lo, hi = 110.0, 276.9
+    gear(.07,1.06,6)
+    gear(3.12,3.91,17)
+    room.air(.34,.62,.037,.37,True)
+    wire(.68,lo,4.17,.129,.28)
+    room.impact(.68,.049)
+    wire(4.01,hi,3.95,.086,-.46,.358)
+    room.wood(4.01,.8,-.43,.32)
+    room.air(3.13,1.97,.063,-.67,True)
+    room.air(8.49,3.58,.057,.91,True)
+    room.felt(10.78,.91,.44,.019)
+    room.wood(11.61,.81,.32,.33)
+    for cue in [
+        (0,5.64,55,.021,-.1),(3.16,5.22,82.52,.017,.43),
+        (6.86,4.75,65.41,.026,.04),(9.84,4.86,97.91,.019,-.56),
+        (11.08,5.53,55,.023,.21),(16.43,4.6,65.41,.015,.42),
+        (19.04,3.27,82.52,.025,-.21),(21.32,2.97,51.93,.016,-.3),
+        (27.8,5.3,55,.026,.07),(29.75,4.83,103.82,.017,.19),
+        (32.18,5.47,82.52,.019,-.51),(35.71,4.8,73.43,.021,.4),
+        (39.67,4.18,65.41,.02,-.15),(43.12,3.86,77.82,.016,.4),
+        (46.08,6.37,55,.024,.11),(48.49,4.46,110.1,.013,-.42),
+        (51.12,4.82,55,.018,-.11)]:
+        resonance(*cue)
+    room.air(12.77,1.58,.07,-.48)
+    room.wood(check,1.06,.13,.93)
+    wire(check,lo,mute-check,.137,-.46,.25,.046)
+    room.felt(mute,.857,-.29,.032)
+    room.wood(mute,1.14,-.26,.88)
+    room.key(mute+.127,.35,.107)
+    room.air(19.62,.815,.07,.39)
+    room.wood(take,1.29,-.37,1.08,True)
+    wire(take,lo*1.488,1.57,.12,-.12,.36,.118)
+    room.impact(take,.14)
+    gear(21.52,2.32,27,True)
+    room.air(22.47,2.21,.085,-.76,True)
+    room.wood(23.95,.94,.075,.57)
+    # Leave space for the viewer's decision. No second note before the answer.
+    for i in range(4):
+        room.key(24.43+i*1.08, .14*(-1)**i, .069/(1+i*.29))
+    room.felt(29.46,.38,.27,.018)
+    room.wood(29.48,.84,.1,.25)
+    room.air(30.77,2.61,.087,.84,True)
+    room.air(31.55,.62,.046,.42)
+    room.wood(jump,1.24,.31,1.15)
+    room.impact(jump,.132)
+    for at,hz,level,pan in [(jump,lo,.132,-.51),(jump,hi,.098,.57),
+                           (33.94,lo,.142,-.65),(38.34,hi,.098,.61),
+                           (42.69,hi,.106,.44),(44.76,lo,.111,-.43),
+                           (48.08,lo,.103,-.59),(48.08,hi,.087,.42),
+                           (52.63,lo,.139,.32),(52.63,hi,.084,-.45)]:
+        wire(at,hz,3.45 if at!=42.69 else 1.94,level,pan,.341 if hz==hi else .23)
+    room.air(35.54,2.92,.056,.84,True)
+    room.wood(36.59,.53,.59,.38)
+    room.air(39.36,1.72,.053,-.53)
+    for i,at in enumerate([42.54,44.65,47.37,47.56,49.67]):
+        room.key(at,.44*(-1)**i,.143)
+    room.wood(49.69,1.12,.1,.71)
+    gear(51.74,2.72,12)
+    room.air(51.88,1.92,.059,-.71,True)
+    room.impact(52.63,.087)
+    # The two sustained strings carry more energy than the short impacts in
+    # the other films. Match their integrated level without flattening attacks.
+    room.write(DEST/'duet.wav', trim_db=-5)
+
+
 def score(slug, beats):
+    if slug=='duet':
+        return duet(beats)
     if slug=='castle':
         return castle(beats)
     if slug=='passing':

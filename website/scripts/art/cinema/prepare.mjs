@@ -46,6 +46,21 @@ const moves = san.map(v => {
 });
 assert(game.isCheckmate());
 const choices = {};
+if (slug === "duet") {
+  const trial = new Chess(lesson.start);
+  assert.deepEqual(trial.moves().filter(s => s.endsWith("#")), ["Nb3#"]);
+  assert.deepEqual(game.attackers("a1","b").sort(),["b3","h1"]);
+  assert.equal(game.get("a2").type,"p");
+  assert.equal(game.get("b2").type,"p");
+  const [check,block] = lesson.alternative.san;
+  for (const [key,san] of [["check",check],["block",block],["mate","Rxf1#"]]) {
+    if (key === "block") assert.deepEqual(trial.moves(),[block]);
+    const move=trial.move(san,{strict:true});
+    choices[key]={san,men:trial.board().flat().filter(Boolean),from:move.from,to:move.to,
+      taken:move.captured ? move.to : undefined};
+  }
+  assert(trial.isCheckmate());
+}
 if (slug === "castle") {
   const trial = new Chess(lesson.start);
   assert.deepEqual(trial.moves().filter(s => s.endsWith("#")), ["O-O#"]);
@@ -94,9 +109,10 @@ for (const [name,path] of Object.entries({
 })) copy(join(root,"node_modules",path),name+".woff2");
 copy(join(root,"output/tools/cinema/node_modules/gsap/dist/gsap.min.js"),"gsap.min.js");
 for (const file of ["stage.js","graphics.js"]) copy(join(source,file),file);
-copy(join(source,["passing","castle"].includes(slug)?slug+".js":"edit.js"),"edit.js");
+copy(join(source,["passing","castle","duet"].includes(slug)?slug+".js":"edit.js"),"edit.js");
 if (slug==="passing") for (const name of ["dust.js","lens.js"]) copy(join(source,name),name);
 if (slug==="castle") for (const name of ["engrave.js","lens.js"]) copy(join(source,name),name);
+if (slug==="duet") for (const name of ["instrument.js","lens.js"]) copy(join(source,name),name);
 if (slug==="queen") for (const file of fs.readdirSync(join(out,"captures")).filter(v=>v.endsWith(".png")))
   copy(join(out,"captures",file),"captures/"+file);
 const audio = join(out,slug+".wav");

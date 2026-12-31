@@ -1,7 +1,7 @@
 import { Chess, SQUARES } from "chess.js";
 import { studyPosition, legalPv } from "./position.mjs";
 
-export const knowledgeInfo={count:7,version:"rookaxis-lessons-4"};
+export const knowledgeInfo={count:7,version:"rookaxis-lessons-5"};
 const lessons=[
   {id:"mate",title:"The mating net"},
   {id:"checks",title:"Checks and legal replies",en:"When your king is in check, every legal move must remove that check. Examine king moves, captures and blocks where available.",bn:"রাজা কিস্তিতে থাকলে প্রতিটি বৈধ চালে কিস্তি সরাতে হবে। রাজার চাল, আক্রমণকারী ঘুঁটি খাওয়া এবং সম্ভব হলে বাধা দেওয়ার উপায় দেখুন।"},
@@ -23,9 +23,15 @@ const pieceName = (type, t) => ({
     b:t("bishop","হাতি"), n:t("knight","ঘোড়া"), p:t("pawn","বোড়ে")
 })[type];
 
+// Promotions and en passant have their own step descriptions. Keep those
+// details when a special move also uncovers a second attack.
+function describesBoth(move, checks) {
+  return checks.length === 2 && !move.isEnPassant() && !move.promotion;
+}
+
 // Read the final board, including discovered or double checks. A legal PV alone
 // demonstrates this finish, not that the defender must choose the same line.
-function matingNet(board, t) {
+function matingNet(board, t, explainedMove) {
   if (!board.isCheckmate()) return "";
   const side = board.turn();
   const king = board.findPiece({type:"k", color:side})[0];
@@ -37,10 +43,14 @@ function matingNet(board, t) {
     Math.abs(square.charCodeAt(0)-king.charCodeAt(0))<=1 && Math.abs(square[1]-king[1])<=1);
   const blocked = neighbours.filter(square => board.get(square)?.color===side);
   const covered = neighbours.filter(square => !blocked.includes(square));
-  const facts = [
+  const skipCheckers = explainedMove && describesBoth(explainedMove, threats);
+  const facts = skipCheckers ? [] : [
     t("In this line, "+threats.join(" and ")+" "+(threats.length===1?"checks":"check")+" the king on "+king+".",
       "এই লাইনে "+threats.join(" ও ")+" "+king+"-এ রাজাকে কিস্তি দেয়।")
   ];
+  if (threats.length > 1 && !skipCheckers) facts.push(t(
+    "In double check only the king can move. Here it has no safe square.",
+    "জোড়া চেকে শুধু রাজাই চালতে পারে। এখানে তার কোনো নিরাপদ ঘর নেই।"));
   if (blocked.length) facts.push(t("The king’s own pieces block "+blocked.join(", ")+".",
     "নিজের ঘুঁটিই "+blocked.join(", ")+" আটকে রেখেছে।"));
   if (covered.length) facts.push(t("The king would still be in check on "+covered.join(", ")+".",
@@ -60,6 +70,19 @@ export function describeStep(fen, uci, locale = "en") {
   const { san, from, to, promotion, captured } = move;
   const enemyKing = board.findPiece({type:"k", color:board.turn()})[0];
   const mates = board.isCheckmate();
+  const checkers = board.isCheck() ? board.attackers(enemyKing, move.color) : [];
+  if (describesBoth(move, checkers)) {
+    const [a,b] = checkers.map(square => t("the "+piece(board.get(square).type)+" on "+square, square+"-এর "+piece(board.get(square).type)));
+    const details = [t(san+" gives double check. Both "+a+" and "+b+" attack the king on "+enemyKing+".",
+      san+" জোড়া চেক। "+a+" ও "+b+" একসঙ্গে "+enemyKing+"-এর রাজাকে আক্রমণ করে।")];
+    details.push(t("A block or capture by another piece cannot stop both checks. Only the king can move.",
+      "অন্য ঘুঁটি দিয়ে বাধা দিলে বা একটি ঘুঁটি নিলে দুটো চেক একসঙ্গে সরবে না। শুধু রাজাই চালতে পারে।"));
+    const replies = board.moves();
+    if (mates) details.push(t("There is no safe square. Checkmate.","রাজার নিরাপদ ঘর নেই। কিস্তিমাত।"));
+    else if (replies.length === 1) details.push(t("The only reply is "+replies[0]+".","একমাত্র জবাব "+replies[0]+"।"));
+    else details.push(t("The legal replies are "+replies.join(", ")+".","বৈধ জবাবগুলো হলো "+replies.join(", ")+"।"));
+    return details.join(" ");
+  }
   if (move.isKingsideCastle() || move.isQueensideCastle()) {
     const short = move.isKingsideCastle();
     const rookFrom = (short ? "h" : "a") + from[1];
@@ -147,11 +170,12 @@ export function buildCoaching({fen,locale="en",intent="explain",lines=[],termina
       "fifty-move":t("The fifty-move draw condition is present in this position.","পঞ্চাশ চালের ড্রয়ের শর্ত পূরণ হয়েছে।"),
       repetition:t("Threefold repetition. This position occurred at least three times in the supplied moves.","একই অবস্থান তিনবার। দেওয়া চালগুলোতে এই অবস্থান অন্তত তিনবার এসেছে।")
     };
+    const mate = terminal === "checkmate" && matingNet(board,t);
     return {
       headline:t("Understand the ending","শেষ অবস্থাটি বুঝুন"),
-      paragraphs:[endings[terminal] || terminal, t("Go back one move to examine the decision that led here.","এক চাল ফিরে দেখুন কোন সিদ্ধান্তে এই অবস্থান হলো।")],
+      paragraphs:[endings[terminal] || terminal, ...(mate ? [mate] : []), t("Go back one move to examine the decision that led here.","এক চাল ফিরে দেখুন কোন সিদ্ধান্তে এই অবস্থান হলো।")],
       focus:[{title:t("Study the next position","পরের অবস্থান শিখুন"),description:t("Try a new puzzle and compare your candidates.","নতুন পাজলে সম্ভাব্য চাল মিলিয়ে দেখুন।"),mode:"puzzles"}],
-      sources:[source("evaluation")], provider:"verified-rules"
+      sources:[source(mate ? "mate" : "evaluation")], provider:"verified-rules"
     };
   }
   const legal = board.moves().length;
@@ -179,8 +203,9 @@ export function buildCoaching({fen,locale="en",intent="explain",lines=[],termina
   }
   if (endsInMate) {
     const finish = new Chess(fen);
-    for (const move of best) finish.move(move.san,{strict:true});
-    paragraphs.push(matingNet(finish,t));
+    let last;
+    for (const move of best) last = finish.move(move.san,{strict:true});
+    paragraphs.push(matingNet(finish,t,best.length === 1 ? last : undefined));
     used.add("mate");
   } else {
     const concept = board.isCheck() ? "checks" : nonKings.length <= 10 ? "endgame" :

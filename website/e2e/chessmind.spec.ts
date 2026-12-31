@@ -87,6 +87,47 @@ test("the castle study compares the rook check and castle in the on-device engin
   expect(errors).toEqual([]);
 });
 
+test("Counterpoint keeps Black at the bottom in Studio, analysis, replay and on-device coaching",async ({page,baseURL})=>{
+  test.setTimeout(65000);
+  const {play,apiCalls,errors} = await publicStudy(page,baseURL!);
+  const duet = filmLessons.find(lesson => lesson.slug === "duet")!;
+  const orientation = () => expect(page.locator(".chess-board [data-square]").first()).toHaveAttribute("data-square","h1");
+  const square = (name:string) => page.locator('[data-square="'+name+'"]');
+  await page.goto(play+"?mode=training&n=8&board=studio");
+  await expect(page.locator(".lesson-panel h2")).toContainText(duet.title[0]);
+  await expect(page.locator(".ready-hint")).toHaveText("Black to move");
+  await orientation();
+  await square("c1").press("Enter");
+  await square("d3").press("Enter");
+  await expect(page.locator(".lesson-panel h2")).toContainText("White blocks");
+  await page.getByRole("button",{name:"Analyse this attempt"}).click();
+  await expect(square("f1")).toHaveAccessibleName("White rook f1");
+  await orientation();
+  await page.goto(play+"?mode=training&n=8");
+  await square("c1").click();
+  await square("b3").click();
+  await page.getByRole("button",{name:"Analyse the full line"}).click();
+  await expect(page.locator(".fen-row code")).toHaveText(lessonStart(duet));
+  await orientation();
+  await page.goto(play+"?mode=analysis&replay=duet");
+  await expect(page.locator(".fen-row code")).toHaveText(lessonStart(duet));
+  await orientation();
+  await page.goto(play+"?mode=coach&n=8");
+  await expect(page.locator(".mind-online")).toContainText("On this device");
+  await orientation();
+  await page.getByRole("button",{name:"Explain position"}).click();
+  const first = page.locator(".mind-lines button").first();
+  await expect(first).toContainText("Nb3#",{timeout:20000});
+  await expect(page.locator(".mind-prose")).toContainText("gives double check");
+  await expect(page.locator(".mind-prose")).toContainText("knight on b3");
+  await expect(page.locator(".mind-prose")).toContainText("rook on h1");
+  await first.click();
+  await expect(page.locator(".mind-steps")).toContainText("Checkmate.");
+  await expect(square("b3")).toHaveAccessibleName("Black knight b3");
+  expect(apiCalls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the en passant film preserves the one-turn capture through training, analysis and ChessMind", async ({page,baseURL}) => {
   const {play,apiCalls,errors} = await publicStudy(page,baseURL!);
   const passing = filmLessons.find(lesson => lesson.slug === "passing")!;

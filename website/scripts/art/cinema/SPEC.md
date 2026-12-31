@@ -1,10 +1,10 @@
 # Rookaxis film studies
 
-Four original chess shorts share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
+Five shorts produced here and the original 22-second film share pieces, surface materials and legal positions with the playground. The film section, hero and studies share titles and routes in [films.ts](../../../lib/films.ts). Each study begins at a decision, so a viewer can try the position without seeing the ending.
 
 ## Shot list
 
-Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js), [passing.js](passing.js) or [castle.js](castle.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
+Times are in seconds. [beats.json](beats.json) is the edit list for both aspect ratios. The `contacts` array drives piece landings and synchronized impacts. [edit.js](edit.js), [passing.js](passing.js), [castle.js](castle.js) or [duet.js](duet.js) sets the cameras, positions, transitions and type for each shot. [stage.js](stage.js) draws the 3D scene. [graphics.js](graphics.js) composites the titles, captured interface and transitions at the delivery resolution.
 
 | The price of a queen | Picture and sound |
 | --- | --- |
@@ -52,6 +52,17 @@ Times are in seconds. [beats.json](beats.json) is the edit list for both aspect 
 
 The longer film uses the line `1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5#`. The promotion film starts at `8/4NPBk/5K2/8/8/8/8/8 w - - 0 1`. The builder replays SAN with chess.js and verifies the four promotions against the rules. The [lesson definitions](../../../lib/film-lessons.ts) remain the source of truth.
 
+| Counterpoint | Picture and sound |
+| --- | --- |
+| 0–7.2 | Focus on a brass string and a felt hammer, then lift to the black knight. |
+| 7.2–21.6 | Follow the first rank. Play 29…Nd3+ 30.Rf1 Rxf1#. One string rings, stops and rings again. |
+| 21.6–29 | Rewind the mechanism. The viewer takes over as Black at 26.2 s, frame 786. |
+| 29–42.2 | 29…Nb3#. Two distinct strikes sound together. Follow each checking path to a1. |
+| 42.2–51.8 | Cross out two hypothetical defences. Explain why all three adjacent squares fail. |
+| 51.8–56 | Return to the mechanism, invite the viewer to play lesson 8 and let the sound decay. |
+
+[Counterpoint](COUNTERPOINT.md) uses cut gears, wound strings, hammers and metal shading from [instrument.js](instrument.js). The builder checks the unique mate and the forced reply in the longer line. The two edits keep the same square orientation and the same audio contacts.
+
 ## Inputs and rights
 
 - Six original GLB meshes, the grain image and the site's studio set come from the website. The existing 22-second film stays in its own pipeline.
@@ -78,7 +89,7 @@ $env:ROOMS_DATABASE='cinema/rooms.sqlite'
 npm run dev -- --webpack -p 3000
 ```
 
-In a second terminal, capture the screens and check the report before preparing the edit. For a standalone short, omit the capture and pass `--film fourth`, `--film passing` or `--film castle` to each sound and renderer command. The default `--film all` processes all four. The renderer also accepts `--film both` for the earlier pair.
+In a second terminal, capture the screens and check the report before preparing the edit. For a standalone short, omit the capture and pass `--film fourth`, `--film passing`, `--film castle` or `--film duet` to each sound and renderer command. The default `--film all` processes all five. The renderer also accepts `--film both` for the earlier pair.
 
 ```sh
 node scripts/art/cinema/capture.cjs
@@ -87,7 +98,7 @@ python -B scripts/art/cinema/render.py --mode proof
 python -B scripts/art/cinema/render.py --mode animatic
 ```
 
-The eight generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait,passing,passing-portrait,castle,castle-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
+The ten generated HyperFrames projects live in `output/cinema/{master,master-portrait,fourth,fourth-portrait,passing,passing-portrait,castle,castle-portrait,duet,duet-portrait}`. Each contains its own seekable composition and local assets. Review the 3 fps animatics, contact sheets and motion in the editor before a full render. Use the local HyperFrames CLI with `check`, `snapshot --review` or `preview` on each directory as needed. The final renderer seeks the exact same timeline at 30 fps in an isolated browser.
 
 ```sh
 python -B scripts/art/cinema/render.py --mode render

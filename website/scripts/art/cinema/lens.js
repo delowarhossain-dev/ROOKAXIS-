@@ -59,7 +59,8 @@ export function pullFocus({width,height,position}) {
   });
   post.add(new T.Mesh(new T.PlaneGeometry(2,2),shader));
   function mark(camera,sq,y){
-    const p=position(sq);p.y=y;
+    const p=Array.isArray(sq)?new T.Vector3(...sq):position(sq);
+    if(y!==undefined)p.y=y;
     return -p.applyMatrix4(camera.matrixWorldInverse).z;
   }
   return (renderer,scene,camera,{from,to=from,mix=0,aperture=15})=>{

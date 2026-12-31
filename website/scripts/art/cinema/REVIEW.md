@@ -1,5 +1,27 @@
 # Film delivery checks
 
+## Counterpoint
+
+A hammer and two strings introduce a single check and a double check. Both edits place Black at the bottom. The same seven pieces survive the change from an oblique tracking shot to the decision board. The slower line actually wins too, so its title and the trainer say that White blocks, not that White survives.
+
+The two HyperFrames checks passed with no errors. Review included 48 proofs for each layout, two three-frame-per-second animatics with the working mix, the settled-frame and phone sheets and eight closely spaced snapshots per layout for both 29.4–32.8 and 42.4–46.7 seconds.
+
+- Cold renders originally showed the gradient without the instrument for the first frames. The editor now verifies the lit area of the opening macro before exporting frame zero.
+- The revised lens leaves the knight's ears clear of the title. At 16.8 s the f1 tag waits for the rook. At 26.2 s both kings, the knight, the two rooks and both pawns are visible.
+- The weakest shot was the rapid comparison at 42.2 s. The revised edit holds one overhead board and marks two impossible defences in sequence. Neither suggestion changes the position. The mint and amber lines and separate captions identify the surviving check.
+- At 3.111 s in the wide edit the soundboard runs off the left edge. At 9.333 s in portrait the board extends past both sides. These are full-bleed camera crops. The timer warning is the shared 400 ms mesh retry in sculpture.js, before the first frame. All movement uses the composition clock.
+
+| Asset | Pixels | Frames | Runtime | Size in bytes |
+| --- | --- | --- | --- | --- |
+| duet.mp4 | 1920 × 1080 | 1680 | 56 s | 31898943 |
+| duet-portrait.mp4 | 960 × 1200 | 1680 | 56 s | 21094319 |
+
+The final masters decoded in full. Both use H.264 at 30 fps, yuv420p, a front-loaded MP4 index and the same 48 kHz stereo AAC mix. The encoded track measured −21.0 LUFS integrated, 12.2 LU of loudness range and a true peak of −6.6 dBTP. The instrument, gears and piece impacts were synthesized specifically for the edit.
+
+All 3,360 frames passed the downscaled audit. The lowest mean luminance on the 0–255 scale was 31.45 for the wide cut and 32.73 for portrait. Neither edit contained a near-black frame or consecutive identical frames. The contact sheets show two moments from each of the fourteen shots, including the rook block, both checks and the two attempted defences.
+
+The website's separate game-film editor also rendered this position in Chrome. Review covered Classic and moving-camera Studio 3D, both board orientations, both checks and the exit diagram at desktop and emulated phone widths. A 5 s puzzle hold and 6 s explanation produced a 1280 × 720, 552-frame H.264 clip with 48 kHz stereo AAC. The 18.4 s file decoded in full.
+
 ## The last exit
 
 An etched black king comes into focus between its own pawns. The viewer sees one check fail, returns to move 35 and gets a chance to change the outcome. The same square g2 turns from amber to ice blue when the two paths cross. The first-person treatment was set aside so the viewer could track both kings. The two-board treatment appears only at the payoff.
@@ -49,7 +71,7 @@ These three original films have 30 fps wide and portrait edits. They run 158 sec
 
 The exported site was tested under the GitHub Pages base path using installed Chrome. The desktop and touch projects exercised media loading, byte ranges, a deliberately failed request, retry, English and Bengali captions, audio opt-in, native playback, chapter seeking, cinema mode, Escape, the final study link and the route back. Additional checks at 320, 390, 768 and 1366 CSS pixels covered offscreen pausing, layout, responsive source selection and replay. A second pass confirmed the Bengali dialog shows only one track.
 
-Interactive screening checks cover all five studies, deferred video metadata, skipping a question, replay, progressive hints, nested promotion dialogs, stalemate, shared Training progress, resuming on the original video and a failed board script. Separate WebGL runs injected a single 503, a persistent 503 and a permanent 404 on the rook model. A single retry recovered the first case. Classic remained playable in the other two.
+Interactive screening checks cover all six studies, deferred video metadata, skipping a question, replay, progressive hints, nested promotion dialogs, stalemate, shared Training progress, resuming on the original video and a failed board script. Separate WebGL runs injected a single 503, a persistent 503 and a permanent 404 on the rook model. A single retry recovered the first case. Classic remained playable in the other two.
 
 To repeat the browser tests after a website build use `npm run test:browser` with the same `NEXT_PUBLIC_BASE_PATH`. Set `PLAYWRIGHT_CHANNEL=chrome` for a local Chrome build with H.264 and AAC support. Browser builds without those codecs still verify loading, file serving, failure recovery UI and study navigation, and skip decoder-dependent checks.
 

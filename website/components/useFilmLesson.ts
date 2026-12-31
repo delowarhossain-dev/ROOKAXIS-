@@ -12,7 +12,8 @@ import { useTrainer } from "./useTrainer";
 export function useFilmLesson(lesson: FilmLesson) {
   const { t } = usePreferences();
   const fen = useMemo(() => lessonStart(lesson), [lesson]);
-  const trainer = useTrainer(fen, lesson.san, false, true, lesson.alternative?.san);
+  const asBlack = fen.split(" ")[1] === "b";
+  const trainer = useTrainer(fen, lesson.san, asBlack, true, lesson.alternative?.san);
   const { at, line, done, refuted, missed, help, waiting, hint, reset, follow, game, guided } = trainer;
   const [draw, setDraw] = useState("");
   const solved = useFilmProgress();
@@ -32,13 +33,17 @@ export function useFilmLesson(lesson: FilmLesson) {
     trainer.props.onPlay(from, to, promote);
   };
   const rewind = () => { setDraw(""); setSaveError(false); reset(); };
+  const status = done ? t("Checkmate", "কিস্তিমাত") :
+    refuted && lesson.alternative ? t(...lesson.alternative.title) :
+    waiting ? (asBlack ? t("White replies", "সাদার জবাব") : t("Black replies", "কালোর জবাব")) :
+    asBlack ? t("Black to move", "কালোর চাল") : t("White to move", "সাদার চাল");
   const prompt = refuted && lesson.alternative ? t(...lesson.alternative.explanation) :
     done ? t(...lesson.ending) : waiting ? t("Only one legal reply…", "একমাত্র বৈধ চাল…") :
     draw ? draw + t(" is stalemate. Try a piece that gives check.", " দিলে স্টেলমেট। চেক দিতে পারে এমন ঘুঁটি বাছুন।") :
     help ? t(...lesson.clues[step]) : missed ? t("Try another move. ", "অন্য চাল দিন। ") + t(...lesson.clues[step]) : t(...lesson.prompts[step]);
   return {
     board: { ...trainer.props, onPlay: play },
-    at, line, history, done, refuted, missed, help, waiting, guided, prompt, solved, rewind,
+    asBlack, status, at, line, history, done, refuted, missed, help, waiting, guided, prompt, solved, rewind,
     saveError: saveError ? t("Progress could not be saved.", "অগ্রগতি সেভ হয়নি।") : "",
     hint: () => { setDraw(""); hint(); },
     follow: () => { setDraw(""); follow(); }

@@ -95,6 +95,10 @@
   --accent:#8eeaff;
   background:radial-gradient(ellipse at 20% 45%,#153754,#0b1522 60%,#091019);
 }
+.film-puzzle.ink {
+  --accent:#8debd3;
+  background:radial-gradient(ellipse at 20% 45%,#5b2a1d,#1f130e 60%,#100d0b);
+}
 .film-puzzle-board {
   width:100%; aspect-ratio:1; display:grid; align-items:center;
   box-shadow:0 26px 65px -25px #000c;

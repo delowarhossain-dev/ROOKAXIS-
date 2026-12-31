@@ -13,14 +13,15 @@ test("every film starts at the playable handoff and ends in an actual checkmate"
     const handoff = lessonStart(lesson);
     assert.equal(replay(record.start, record.moves, lesson.leadIn.length).fen(), handoff);
     const board = new Chess(handoff);
-    assert.equal(board.turn(), "w");
+    const player = board.turn();
+    assert.equal(record.side, player);
     assert.equal(lesson.prompts.length, Math.ceil(lesson.san.length / 2));
     assert.equal(lesson.clues.length, lesson.prompts.length);
     for (const san of lesson.san) {
-      if (board.turn() === "b") assert.deepEqual(board.moves(), [san]);
+      if (board.turn() !== player) assert.deepEqual(board.moves(), [san]);
       board.move(san, {strict: true});
     }
-    assert.deepEqual(verdict(board), {reason: "mate", winner: "w"});
+    assert.deepEqual(verdict(board), {reason: "mate", winner: player});
     assert.deepEqual(record.ended, verdict(board));
     assert.equal(replay(record.start, record.moves).fen(), board.fen());
   }
@@ -77,6 +78,28 @@ test("the last exit has two checks, a single escape after Rf1+ and a unique cast
   assert.equal(board.isCheckmate(),true);
   const noRight = new Chess(fen.replace(" K ", " - "));
   assert.deepEqual(noRight.moves().filter(san => /[+#]$/.test(san)), ["Rf1+"]);
+});
+
+test("counterpoint hands over to Black, distinguishes a forced mate in two from double-check mate", () => {
+  const lesson = filmLessons.find(({slug}) => slug === "duet")!;
+  const start = lessonStart(lesson);
+  assert.equal(start, "8/8/8/4k3/8/8/PP3R2/K1n4r b - - 0 29");
+  const board = new Chess(start);
+  assert.deepEqual(board.moves().filter(san => san.endsWith("#")), ["Nb3#"]);
+  const [trial, defence] = lesson.alternative!.san;
+  assert.equal(board.move(trial, {strict:true}).lan,"c1d3");
+  assert.deepEqual(board.attackers("a1","b"),["h1"]);
+  assert.deepEqual(board.moves(), [defence]);
+  assert.equal(board.move(defence, {strict:true}).lan,"f2f1");
+  assert.equal(board.isGameOver(),false);
+  board.move("Rxf1#", {strict:true});
+  assert.equal(board.isCheckmate(),true);
+  board.load(start);
+  assert.equal(board.move(lesson.san[0], {strict:true}).lan,"c1b3");
+  assert.deepEqual(board.attackers("a1","b").sort(), ["b3","h1"]);
+  assert.deepEqual(board.attackers("b1","b"),["h1"]);
+  assert.equal(board.isCheckmate(), true);
+  assert.equal(lessonRecord(lesson).side, "b");
 });
 
 test("each film and chapter leads back to the corresponding study", () => {

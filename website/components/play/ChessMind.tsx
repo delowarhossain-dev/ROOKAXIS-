@@ -55,7 +55,7 @@ export default function ChessMind({number,fromReview}:{number:number;fromReview?
   const trigger = useRef<HTMLButtonElement|null>(null);
   const steps = useRef<HTMLDivElement>(null);
   const [tab,setTab]=useState<"study"|"model"|"data">("study");
-  const [start,setStart]=useState(base),[moves,setMoves]=useState<string[]>(()=>fromReview?.game.moves.slice(0,fromReview.at)??[]),[flip,setFlip]=useState(fromReview?.flip??false),[input,setInput]=useState("");
+  const [start,setStart]=useState(base),[moves,setMoves]=useState<string[]>(()=>fromReview?.game.moves.slice(0,fromReview.at)??[]),[flip,setFlip]=useState(fromReview?.flip??(base.split(" ")[1]==="b")),[input,setInput]=useState("");
   const [status,setStatus]=useState<Status|null>(null),[connected,setConnected]=useState(false),[error,setError]=useState("");
   const [answer,setAnswer]=useState<Answer|null>(null),[working,setWorking]=useState(false),[phase,setPhase]=useState("");
   const [consent,setConsent]=useState(false),[rights,setRights]=useState(false),[receipts,setReceipts]=useState<Receipt[]>([]),[pgn,setPgn]=useState("");

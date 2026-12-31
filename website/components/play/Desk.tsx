@@ -98,7 +98,10 @@ export default function Desk(){
     const replay=new URLSearchParams(window.location.search).get("replay");
     if(mode==="analysis"&&replay){
       const lesson=filmLessons.find(item=>item.slug===replay);
-      if(lesson)setStudy({game:lessonRecord(lesson),at:0,screening:true});
+      if(lesson){
+        const game=lessonRecord(lesson);
+        setStudy({game,at:0,flip:game.side==="b",screening:true});
+      }
     }
     if(new URLSearchParams(window.location.search).get("board")==="studio")set(value=>({...value,show3d:true}));
     change(mode);pick(n);ready(true);

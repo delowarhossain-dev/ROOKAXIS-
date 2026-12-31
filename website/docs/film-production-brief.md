@@ -1,12 +1,14 @@
 # Film and interactive board production
 
-Five films run for three minutes and fifty seconds. The original 22-second study is joined by **The price of a queen** (84 seconds), **The fourth choice** (28 seconds), **The vanishing pawn** (46 seconds) and **The last exit** (50 seconds). Each new film has a separately composed portrait cut. All four use the [shared board set](../lib/studio-set.ts), the website’s 3D chess models and real legal continuations. The longer film uses captures of the local application and labels the features that need a server. It shows a research candidate as experimental.
+Six films run for four minutes and forty-six seconds. The original 22-second study is joined by **The price of a queen** (84 seconds), **The fourth choice** (28 seconds), **The vanishing pawn** (46 seconds), **The last exit** (50 seconds) and **Counterpoint** (56 seconds). Each new film has a separately composed portrait cut. All five use the [shared board set](../lib/studio-set.ts), the website’s 3D chess models and real legal continuations. The longer film uses captures of the local application and labels the features that need a server. It shows a research candidate as experimental.
 
 See the [production source and shot list](../scripts/art/cinema/SPEC.md) for the workflow and [review notes](../scripts/art/cinema/REVIEW.md) for the tests. Production used local resources. No paid media service ran. Human art direction approval and measurements on a physical midrange handset remain open.
 
 In **The vanishing pawn** the camera follows the fifth rank from a rook to a king. Black advances a pawn two squares. A ghost marks the square it crossed, and a plume of particles traces the pawn captured on a different square. The study, game film and ChessMind explanation share the position after Black’s move, including the one-turn en passant right.
 
 In **The last exit**, contoured sections of the black king reveal the position. A checking rook lands on f1 twice. The first time Black escapes, the second time White castles. A rewind and two moving boards explain why the result changes. The wrong check is playable, including the forced reply. Each board can reset the castling right and ChessMind can verify the difference from the original position.
+
+In **Counterpoint**, a mechanical hammer strikes two strings. One follows the first rank and the other follows the knight. The player first sees a two-move win and can then try to end the same game in a single move. Two attempts to defend illustrate why answering one check leaves the other in place. The board faces Black from the question through the final study. See the [instrument and shot timings](../scripts/art/cinema/COUNTERPOINT.md).
 
 ## Optional interactive screenings
 
@@ -19,6 +21,7 @@ Each film has a question frame and a reveal. **Pause and solve** opens a legal b
 | `square` | 1.60 | 3.00 | Force the only reply |
 | `passing` | 13.40 | 15.40 | Use the one-turn capture right |
 | `castle` | 20.80 | 23.00 | Give check and guard g2 |
+| `duet` | 26.20 | 29.00 | Find the immediate win as Black |
 
 The video stays mounted while the board is active. Viewers can resume before finishing a puzzle, and the board has a retry and a way back to the film if its script fails to download. Position, reply and progress handling are shared with Training.
 

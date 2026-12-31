@@ -1,5 +1,6 @@
 """Print the little gallery stills from the finished widescreen edits."""
 import io
+import argparse
 import os
 import subprocess
 from pathlib import Path
@@ -14,9 +15,15 @@ shots = {
     'square': ('rookaxis', 1, 235, 78),
     'passing': ('passing', 1.5, 222, 97),
     'castle': ('castle', 1.25, 223, 92),
+    'duet': ('duet', 5.94, 227, 91),
 }
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--film',choices=[*shots,'all'],default='all')
+args = parser.parse_args()
 for name, (master, second, x, y) in shots.items():
+    if args.film not in ('all', name):
+        continue
     frame = subprocess.check_output([
         os.getenv('FFMPEG', 'ffmpeg'), '-nostdin', '-v', 'error', '-ss', str(second),
         '-i', str(studio / (master + '.mp4')), '-frames:v', '1',

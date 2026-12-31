@@ -96,6 +96,32 @@ test("castling includes both pieces, the defended escape, and only legal alterna
   assert.ok(coaching.sources.some(item=>item.id==="mate"));
 });
 
+test("the coach explains both attacks, safe king moves and a played double-check mate in both languages",async()=>{
+  const fen = lessonStart(filmLessons.find(lesson => lesson.slug === "duet")!);
+  const lines = [{uci:"c1b3",pv:legalPv(fen,["c1b3"])!}];
+  const text = buildCoaching({fen,lines}).paragraphs.join(" ");
+  assert.match(text,/Nb3# gives double check/);
+  assert.match(text,/rook on h1/);
+  assert.match(text,/knight on b3/);
+  assert.match(text,/Only the king can move.*Checkmate.*a2, b2.*b1/);
+  assert.equal(text.match(/knight on b3/g)?.length,1);
+  assert.match(describeStep(fen,"c1d3"),/forces Rf1/);
+  assert.doesNotMatch(describeStep(fen,"c1d3"),/double check/i);
+  const bn = describeStep(fen,"c1b3","bn");
+  assert.match(bn,/জোড়া চেক.*দুটো চেক.*কিস্তিমাত/);
+  assert.match(bn,/h1-এর নৌকা/);
+  assert.match(bn,/b3-এর ঘোড়া/);
+  const mate = await deviceStudy(replay(fen,["c1b3"]),never,"bn","explain",signal);
+  assert.equal(mate.terminal,"checkmate");
+  assert.equal(mate.coaching.sources[0].id,"mate");
+  assert.match(mate.coaching.paragraphs.join(" "),/জোড়া চেক.*a2, b2.*b1/);
+  // Removing White's pawns gives the king two real escapes.
+  const escape = describeStep(fen.replace("PP3R2","5R2"),"c1b3");
+  assert.match(escape,/double check.*Ka2/);
+  assert.match(escape,/Kb2/);
+  assert.doesNotMatch(escape,/checkmate/i);
+});
+
 test("a mating net uses the actual checker, including a discovered check, and drops opening advice",()=>{
   const fen = "7k/5K2/7B/8/8/8/8/7R w - - 0 1";
   const pv = legalPv(fen,["h6g5"])!;

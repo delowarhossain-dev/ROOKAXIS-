@@ -238,12 +238,55 @@ test("the castle screening shows the escape, retries, awards the clean mate and 
   await puzzle.getByRole("button",{name:"Continue film"}).click();
   await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(films.castle.reveal);
   await page.getByRole("button",{name:"Next unsolved film"}).click();
+  await expect(gallery.getByRole("button",{name:/Counterpoint/})).toBeFocused();
+  await expect(video).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Counterpoint pauses for Black, shows White's block and resumes with a clean double-check mate", async ({page,isMobile}) => {
+  test.skip(!await canPlay(page), "Requires H.264/AAC playback.");
+  test.setTimeout(50000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto("?film=duet&solve=1#film");
+  const gallery = page.locator(".film-programme");
+  const current = gallery.getByRole("button",{name:/Counterpoint/});
+  await expect(current).toHaveAttribute("aria-pressed","true");
+  await page.locator("#film .film-chapters button").filter({hasText:"Your move"}).click();
+  const puzzle = page.locator(".film-puzzle");
+  const video = page.locator(".film-player video");
+  await expect(puzzle).toBeVisible({timeout:12000});
+  await expect(video).toHaveAttribute("src", new RegExp(filmFiles("duet", !!isMobile).movie + "$"));
+  expect(await video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeCloseTo(26.2,1);
+  await expect(puzzle.locator("h3")).toHaveText("Black to move.");
+  await expect(puzzle.locator("[data-square]").first()).toHaveAttribute("data-square","h1");
+  await move(puzzle,"c1","d3");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["Nd3+","Rf1"]);
+  await expect(puzzle.locator("h3")).toHaveText("White blocks.");
+  await expect(puzzle.locator('[data-square="f1"]')).toHaveAccessibleName("White rook f1");
+  await expect(puzzle.getByRole("status")).toContainText("takes two moves");
+  expect(await savedLessons(page)).toEqual([]);
+  await puzzle.getByRole("button",{name:"Try again"}).click();
+  await move(puzzle,"c1","b3");
+  await expect(puzzle.locator(".film-played span")).toHaveText(["Nb3#"]);
+  await expect(puzzle.getByRole("status")).toContainText("Double check");
+  await expect(puzzle.getByRole("link")).toHaveAttribute("href",/mode=coach&n=8&board=studio$/);
+  await expect.poll(() => savedLessons(page)).toEqual(["duet"]);
+  await expect(current).toHaveAccessibleName(/Solved without help/);
+  await puzzle.getByRole("button",{name:"Continue film"}).click();
+  await expect(video).toHaveJSProperty("paused", false);
+  // The question holds the picture for 2.8 seconds before the answer.
+  // Keep enough time for playback and a fresh H.264 seek on slower decoders.
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime), {timeout:12000}).toBeGreaterThan(films.duet.reveal);
+  await page.getByRole("button",{name:"Next unsolved film"}).click();
   await expect(gallery.getByRole("button",{name:/The price of a queen/})).toBeFocused();
   await expect(video).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test("the lobby continues the first unsolved film and offers a replay after the last mate", async ({page}) => {
+  // Three full navigations and two training boards, including a cold load.
+  test.setTimeout(60000);
   await page.goto("play/");
   const card = page.locator(".lobby-tool-grid button").filter({hasText:"Film studies"});
   await expect(card).toContainText(`${filmOrder.length} short chess films`);
