@@ -54,7 +54,7 @@ jobs:
         run: node website/scripts/package-extension.mjs
 
       - name: Upload verified Chrome MV3 extension artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rookaxis-chrome-mv3-extension
           path: |
